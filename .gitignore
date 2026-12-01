@@ -1,0 +1,14 @@
+# Generated build output
+/build/
+
+# Mutable local SQLite state
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Local runtime logs
+*.log
+
+# Agent scratch/state
+.superpowers/
