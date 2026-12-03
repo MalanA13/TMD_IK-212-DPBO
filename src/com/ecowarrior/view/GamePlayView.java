@@ -900,6 +900,7 @@ public class GamePlayView extends JPanel {
     }
 
     private void renderEnemies(Graphics2D g2, int camY) {
+        long now = System.currentTimeMillis();
         double roadCamY = roadCameraY(camY);
         List<Enemy> sorted = new java.util.ArrayList<>(gameStateModel.getEnemies());
         sorted.sort(java.util.Comparator.comparingDouble(Enemy::getY));
@@ -916,16 +917,61 @@ public class GamePlayView extends JPanel {
                 g2.drawString("?", b[0] + b[2] / 2, b[1] + b[3] / 2);
                 continue;
             }
+            int clashDx = 0;
+            int clashDy = 0;
+            if (enemy.isBlocked()) {
+                double phase = now * 0.015 + System.identityHashCode(enemy) * 1.7;
+                clashDy = (int) Math.round(Math.abs(Math.sin(phase)) * Math.max(2, b[3] * 0.12));
+                clashDx = (int) Math.round(Math.cos(phase * 1.3) * Math.max(1, b[2] * 0.05));
+            }
             g2.setColor(new Color(0, 0, 0, 100));
             g2.fillOval(b[0] + b[2] / 6, b[1] + b[3] - Math.max(2, b[3] / 10), b[2] * 2 / 3, Math.max(3, b[3] / 8));
             BufferedImage sprite = enemy.getCurrentSprite();
-            if (sprite != null) g2.drawImage(sprite, b[0], b[1], b[2], b[3], null);
-            else { g2.setColor(new Color(0xBD3944)); g2.fillRect(b[0], b[1], b[2], b[3]); }
+            if (sprite != null) g2.drawImage(sprite, b[0] + clashDx, b[1] + clashDy, b[2], b[3], null);
+            else { g2.setColor(new Color(0xBD3944)); g2.fillRect(b[0] + clashDx, b[1] + clashDy, b[2], b[3]); }
+            if (enemy instanceof MobilSemprot ms && ms.isSpraying()) {
+                renderWaterCannonSpray(g2, b[0] + clashDx, b[1] + clashDy, b[2], b[3], now);
+            }
             drawHealthBar(g2, b[0], b[1] - Math.max(3, b[3] / 7), b[2], enemy.getHealth(), enemy.getMaxHealth(), false);
         }
     }
 
+    private void renderWaterCannonSpray(Graphics2D g2, int x, int y, int w, int h, long now) {
+        int nozzleX = x + w / 2;
+        int nozzleY = y + (int) Math.round(h * 0.36);
+        int reach = Math.max(28, (int) Math.round(h * 1.55));
+        int targetY = Math.min(DECK_Y - 6, y + h + reach);
+        int spread = Math.max(8, (int) Math.round(w * 0.42));
+        int sway = (int) Math.round(Math.sin(now * 0.018) * Math.max(3, w * 0.12));
+
+        Graphics2D sg = (Graphics2D) g2.create();
+        // Outer mist cone
+        Polygon cone = new Polygon(
+            new int[]{nozzleX - 3, nozzleX + 3, nozzleX + sway + spread, nozzleX + sway - spread},
+            new int[]{nozzleY, nozzleY, targetY, targetY},
+            4
+        );
+        sg.setColor(new Color(56, 189, 248, 125));
+        sg.fillPolygon(cone);
+
+        // High-pressure white/cyan inner jet
+        sg.setColor(new Color(224, 247, 255, 220));
+        sg.setStroke(new BasicStroke(Math.max(2f, w * 0.08f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        sg.drawLine(nozzleX, nozzleY, nozzleX + sway, targetY - 4);
+
+        // Animated splash droplets at impact
+        int pulse = (int) ((now / 45) % 6);
+        sg.setColor(new Color(186, 230, 253, 210));
+        for (int i = -2; i <= 2; i++) {
+            int dropX = nozzleX + sway + i * (spread / 2) + ((i & 1) == 0 ? pulse : -pulse);
+            int dropY = targetY - 4 + Math.abs(i) * 2;
+            sg.fillOval(dropX - 3, dropY - 3, 6, 6);
+        }
+        sg.dispose();
+    }
+
     private void renderTroops(Graphics2D g2, int camY) {
+        long now = System.currentTimeMillis();
         double roadCamY = roadCameraY(camY);
         List<Troop> sorted = new java.util.ArrayList<>(gameStateModel.getPlayerTroops());
         sorted.sort(java.util.Comparator.comparingDouble(Troop::getY));
@@ -933,11 +979,28 @@ public class GamePlayView extends JPanel {
             if (!troop.isActive()) continue;
             int[] b = projectFocalBounds(troop.getX(), troop.getY(), troop.getWidth(), troop.getHeight(), roadCamY);
             if (b[1] + b[3] < RenderConfig.HORIZON_Y || b[1] > DECK_Y) continue;
+            int clashDx = 0;
+            int clashDy = 0;
+            if (troop.isBlocked()) {
+                double phase = now * 0.015 + System.identityHashCode(troop) * 1.9;
+                clashDy = -(int) Math.round(Math.abs(Math.sin(phase)) * Math.max(2, b[3] * 0.14));
+                clashDx = (int) Math.round(Math.sin(phase * 1.3) * Math.max(1, b[2] * 0.05));
+            }
             g2.setColor(COLOR_SHADOW);
             g2.fillOval(b[0] + b[2] / 6, b[1] + b[3] - Math.max(2, b[3] / 10), b[2] * 2 / 3, Math.max(3, b[3] / 8));
             BufferedImage sprite = troop.getCurrentSprite();
-            if (sprite != null) g2.drawImage(sprite, b[0], b[1], b[2], b[3], null);
-            else { g2.setColor(COLOR_COST_AFFORD_TXT); g2.fillRect(b[0], b[1], b[2], b[3]); }
+            if (sprite != null) g2.drawImage(sprite, b[0] + clashDx, b[1] + clashDy, b[2], b[3], null);
+            else { g2.setColor(COLOR_COST_AFFORD_TXT); g2.fillRect(b[0] + clashDx, b[1] + clashDy, b[2], b[3]); }
+            if (troop.isBlocked() && b[2] >= 14) {
+                // Clash spark burst at point of contact
+                int sparkR = Math.max(4, (int) Math.round(b[2] * 0.18)) + (int) ((now / 60) % 3);
+                int sparkX = b[0] + b[2] / 2 + clashDx;
+                int sparkY = b[1] + clashDy;
+                g2.setColor(new Color(253, 224, 71, 200));
+                g2.fillOval(sparkX - sparkR, sparkY - sparkR / 2, sparkR * 2, sparkR);
+                g2.setColor(new Color(255, 255, 255, 220));
+                g2.drawLine(sparkX - sparkR - 2, sparkY, sparkX + sparkR + 2, sparkY);
+            }
             drawHealthBar(g2, b[0], b[1] - Math.max(3, b[3] / 7), b[2], troop.getHealth(), troop.getMaxHealth(), true);
             if (troop.hasSiPemberaniBuff()) {
                 g2.setColor(COLOR_GOLD_TEXT);

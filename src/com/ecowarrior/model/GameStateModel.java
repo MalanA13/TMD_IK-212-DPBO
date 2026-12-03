@@ -212,7 +212,7 @@ public class GameStateModel {
         normal.enemyTypes = List.of("TAMENG", "TONGKAT", "PREMAN", "MOBIL_SEMPROT", "PENYAMAR");
         normal.spawnIntervals = Map.of(
             "TAMENG", 5000L, "TONGKAT", 7500L, "PREMAN", 13000L,
-            "MOBIL_SEMPROT", 20000L, "PENYAMAR", 24000L
+            "MOBIL_SEMPROT", 42000L, "PENYAMAR", 24000L
         );
         normal.maxEnemies = 12;
         normal.fogSpawnRate = 0.90;
@@ -228,7 +228,7 @@ public class GameStateModel {
         wnk.enemyTypes = List.of("TAMENG", "TONGKAT", "PREMAN", "MOBIL_SEMPROT", "PENYAMAR", "PENEMBAK");
         wnk.spawnIntervals = Map.of(
             "TAMENG", 3500L, "TONGKAT", 5000L, "PREMAN", 9000L,
-            "MOBIL_SEMPROT", 15000L, "PENYAMAR", 16000L, "PENEMBAK", 18000L
+            "MOBIL_SEMPROT", 32000L, "PENYAMAR", 16000L, "PENEMBAK", 18000L
         );
         wnk.maxEnemies = 20;
         wnk.fogSpawnRate = 1.0;

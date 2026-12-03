@@ -668,6 +668,10 @@ public class GamePresenter {
 
         for (String type : cfg.enemyTypes) {
             if ("PENEMBAK".equals(type) && !hasSuaraTajamDeployed()) continue;
+            if ("MOBIL_SEMPROT".equals(type)
+                && gameStateModel.getEnemies().stream().anyMatch(en -> en.isActive() && en instanceof MobilSemprot)) {
+                continue;
+            }
 
             long last     = enemySpawnTimers.getOrDefault(type, 0L);
             long interval = cfg.spawnIntervals.getOrDefault(type, 5000L);
