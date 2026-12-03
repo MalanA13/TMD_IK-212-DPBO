@@ -999,7 +999,10 @@ public class GamePresenter {
         }
         int[] baseCosts = {10, 25, 40, 50, 90};
         if (index < 0 || index >= baseCosts.length) return;
-        if (!isInsideMusterZone(worldX, worldY, 48, 64)) return;
+        // Clamp Y to Muster Zone so player can click anywhere on the road while troops still march from Pangkal Pasukan
+        int clampedY = Math.max(GameStateModel.DROP_ZONE_MIN_Y + 64, Math.min(GameStateModel.DROP_ZONE_MAX_Y, worldY));
+        int clampedX = (int) Math.max(RoadProfile.leftEdgeAt(0) + 32, Math.min(RoadProfile.rightEdgeAt(0) - 32, worldX));
+        if (!isInsideMusterZone(clampedX, clampedY, 48, 64)) return;
         int cost = (int) Math.round(baseCosts[index] * (jammerActive ? 1.2 : 1.0));
         if (gameStateModel.getSolidarityPoints() < cost) {
             playSound("gavel_fail");
@@ -1007,7 +1010,7 @@ public class GamePresenter {
         }
 
         // worldX marks unit center; worldY marks projected foot anchor.
-        Troop t = createTroop(index, worldX - 24, worldY - 64);
+        Troop t = createTroop(index, clampedX - 24, clampedY - 64);
         if (t == null) return;
         t.setDeployed();
         if (gameStateModel.isSiPemberaniActivated()) t.applySiPemberaniBuff();
@@ -1036,9 +1039,11 @@ public class GamePresenter {
             playSound("gavel_fail");
             return;
         }
-        if (!isInsideMusterZone(worldX, worldY, 48, 60)) return;
+        int clampedY = Math.max(GameStateModel.DROP_ZONE_MIN_Y + 60, Math.min(GameStateModel.DROP_ZONE_MAX_Y, worldY));
+        int clampedX = (int) Math.max(RoadProfile.leftEdgeAt(0) + 32, Math.min(RoadProfile.rightEdgeAt(0) - 32, worldX));
+        if (!isInsideMusterZone(clampedX, clampedY, 48, 60)) return;
         // Pos Suara shares clicked foot anchor with its ghost preview.
-        Turret turret = new Turret(worldX - 24, worldY - 60);
+        Turret turret = new Turret(clampedX - 24, clampedY - 60);
         turret.setAnimFrames(AssetManager.getInstance().getAnimationFrames("pos_suara", 3));
         BufferedImage frame0 = AssetManager.getInstance().getImage("pos_suara_0");
         if (frame0 != null) turret.setSprite(frame0);

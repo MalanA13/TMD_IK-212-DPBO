@@ -10,7 +10,7 @@ import java.awt.Graphics2D;
 public final class RoadRenderer {
     public static final Color ROAD_COLOR = new Color(0x30343C);
     public static final Color ROAD_ALTERNATE_COLOR = new Color(0x343841);
-    public static final Color FOG_COLOR = new Color(0xDFE7EE);
+    public static final Color FOG_COLOR = new Color(0x525A66);
 
     private static final Color SIDEWALK_COLOR = new Color(0x9C988B);
     private static final Color CURB_COLOR = new Color(0xD5C897);
@@ -35,8 +35,8 @@ public final class RoadRenderer {
             double scale = (row - RenderConfig.HORIZON_Y) / RenderConfig.GROUND_PX;
             SCALE_ROW[row] = scale;
             Z_ROW[row] = RenderConfig.FOCAL * (1.0 / scale - 1.0);
-            PROJECTABLE_ROW[row] = Z_ROW[row] >= RenderConfig.Z_NEAR
-                && Z_ROW[row] <= RenderConfig.Z_FAR;
+            // Allow rendering all the way to the horizon so the road never cuts off mid-screen
+            PROJECTABLE_ROW[row] = Z_ROW[row] >= RenderConfig.Z_NEAR;
         }
         fillFogTable(ROAD_COLOR, FOGGED_ROAD);
         fillFogTable(ROAD_ALTERNATE_COLOR, FOGGED_ROAD_ALT);
@@ -66,16 +66,22 @@ public final class RoadRenderer {
             int roadRight = (int)Math.round(center + halfRoad);
             int sidewalkPixels = Math.max(1, (int)Math.round(sidewalk));
 
-            g.setColor(FOGGED_SIDEWALK[fogBucket]);
+            // Sidewalk with subtle paving bands every 48 world units
+            boolean sidewalkBand = isAlternateBand(worldY);
+            int swBucket = sidewalkBand ? Math.min(255, fogBucket + 14) : fogBucket;
+            g.setColor(FOGGED_SIDEWALK[swBucket]);
             g.fillRect(roadLeft - sidewalkPixels, row, sidewalkPixels, 1);
             g.fillRect(roadRight, row, sidewalkPixels, 1);
+
             g.setColor(isAlternateBand(worldY)
                 ? FOGGED_ROAD_ALT[fogBucket]
                 : FOGGED_ROAD[fogBucket]);
             g.fillRect(roadLeft, row, Math.max(1, roadRight - roadLeft), 1);
 
-            int curbWidth = Math.max(1, (int)Math.round(2.0 * scale));
-            g.setColor(FOGGED_CURB[fogBucket]);
+            // Alternating retro-urban curb blocks (warm stone / dark slate)
+            int curbWidth = Math.max(1, (int)Math.round(3.0 * scale));
+            boolean curbAlt = Math.floorMod((long)Math.floor(worldY / 28.0), 2L) == 0L;
+            g.setColor(curbAlt ? FOGGED_CURB[fogBucket] : FOGGED_ROAD[Math.min(255, fogBucket + 20)]);
             g.fillRect(roadLeft, row, curbWidth, 1);
             g.fillRect(roadRight - curbWidth, row, curbWidth, 1);
 
@@ -84,6 +90,13 @@ public final class RoadRenderer {
                 int dashWidth = Math.max(1, (int)Math.round(4.0 * scale));
                 g.setColor(FOGGED_LANE[fogBucket]);
                 g.fillRect((int)Math.round(center) - dashWidth / 2, row, dashWidth, 1);
+
+                // Subtle secondary lane dividers at 1/3 and 2/3 road width
+                int subDashW = Math.max(1, (int)Math.round(2.0 * scale));
+                int laneOffset = (int)Math.round(halfRoad * 0.52);
+                g.setColor(FOGGED_LANE[Math.min(255, fogBucket + 55)]);
+                g.fillRect((int)Math.round(center) - laneOffset - subDashW / 2, row, subDashW, 1);
+                g.fillRect((int)Math.round(center) + laneOffset - subDashW / 2, row, subDashW, 1);
             }
         }
     }

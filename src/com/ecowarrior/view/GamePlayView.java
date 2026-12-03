@@ -4,6 +4,7 @@ import com.ecowarrior.engine.AssetManager;
 import com.ecowarrior.model.GameStateModel;
 import com.ecowarrior.model.entity.*;
 import com.ecowarrior.presenter.GamePresenter;
+import com.ecowarrior.view.render.RenderConfig;
 import com.ecowarrior.view.render.RoadRenderer;
 import com.ecowarrior.view.render.RenderConfig;
 
@@ -65,15 +66,16 @@ public class GamePlayView extends JPanel {
     private static final int ROAD_W = 440;
     private static final int DECK_Y = 565;
     private static final int DECK_H = 135;
-    private static final int TROOP_CARD_COUNT = 5;
+    private static final int TROOP_CARD_COUNT = 4;
     private static final double PLACEMENT_ROAD_INSET = 32.0;
     private static final String[] CARD_NAMES = {
-        "Barisan Muda", "Pengendara", "Tim Redam", "B. Kampus", "Suara Tajam", "Pos Suara"
+        "Barisan Muda", "Pengendara", "B. Kampus", "Suara Tajam", "Pos Suara"
     };
-    private static final String[] CARD_KEYS = {"[1]", "[2]", "[3]", "[4]", "[5]", "[T]"};
-    private static final int[] CARD_COSTS = {10, 25, 40, 50, 90, 140};
+    private static final String[] CARD_KEYS = {"[1]", "[2]", "[3]", "[4]", "[T]"};
+    private static final int[] CARD_COSTS = {10, 25, 50, 90, 140};
+    private static final int[] CARD_TROOP_TYPES = {0, 1, 3, 4, 5};
     private static final String[] CARD_SPRITES = {
-        "barisan_muda_down_0", "pengendara_down_0", "tim_redam_down_0",
+        "barisan_muda_down_0", "pengendara_down_0",
         "barisan_kampus_down_0", "suara_tajam_down_0", "pos_suara_0"
     };
     private static final int CARD_COUNT = CARD_NAMES.length;
@@ -105,16 +107,16 @@ public class GamePlayView extends JPanel {
     private static final int VIEWPORT_W = GameStateModel.VIEWPORT_WIDTH;
     private static final int VIEWPORT_H = GameStateModel.VIEWPORT_HEIGHT;
 
-    // ========== PRE-ALLOCATED FONTS (Zero GC Pressure) ==========
-    private static final Font FONT_TITLE    = new Font("Georgia", Font.BOLD, 22);
-    private static final Font FONT_HUD      = new Font("Segoe UI", Font.BOLD, 14);
-    private static final Font FONT_HUD_SM   = new Font("Segoe UI", Font.BOLD, 11);
-    private static final Font FONT_HUD_10   = new Font("Segoe UI", Font.BOLD, 10);
-    private static final Font FONT_HUD_9    = new Font("Segoe UI", Font.BOLD, 9);
-    private static final Font FONT_HUD_18   = new Font("Segoe UI", Font.BOLD, 18);
-    private static final Font FONT_EMOJI_12 = new Font("Segoe UI Emoji", Font.PLAIN, 12);
-    private static final Font FONT_BADGE    = new Font("Segoe UI", Font.BOLD, 12);
-    private static final Font FONT_NUM      = new Font("Segoe UI", Font.BOLD, 16);
+    // ========== PRE-ALLOCATED FONTS (Zero GC Pressure, Cross-Platform Crisp) ==========
+    private static final Font FONT_TITLE    = new Font(Font.SANS_SERIF, Font.BOLD, 20);
+    private static final Font FONT_HUD      = new Font(Font.SANS_SERIF, Font.BOLD, 13);
+    private static final Font FONT_HUD_SM   = new Font(Font.SANS_SERIF, Font.BOLD, 11);
+    private static final Font FONT_HUD_10   = new Font(Font.SANS_SERIF, Font.BOLD, 10);
+    private static final Font FONT_HUD_9    = new Font(Font.MONOSPACED, Font.BOLD, 10);
+    private static final Font FONT_HUD_18   = new Font(Font.MONOSPACED, Font.BOLD, 17);
+    private static final Font FONT_EMOJI_12 = new Font(Font.MONOSPACED, Font.BOLD, 10);
+    private static final Font FONT_BADGE    = new Font(Font.SANS_SERIF, Font.BOLD, 11);
+    private static final Font FONT_NUM      = new Font(Font.MONOSPACED, Font.BOLD, 15);
 
     // ========== PRE-ALLOCATED COLORS & STROKES (Zero-Allocation Lightweight 60 FPS Render) ==========
     private static final Color COLOR_BG = new Color(0x111317);
@@ -242,9 +244,8 @@ public class GamePlayView extends JPanel {
                 // Kartu deploy: klik memilih; drag ke jalan tetap didukung.
                 int clickedCard = getCardIndexAt(mouseX, mouseY);
                 if (clickedCard >= 0) {
-                    selectedTroopIndex = clickedCard;
+                    selectOrDeploy(clickedCard);
                     isDraggingTroop = true;
-                    if (presenter != null) presenter.setSelectedTroopType(clickedCard);
                     return;
                 }
                 if (mouseY >= DECK_Y) return;
@@ -286,14 +287,35 @@ public class GamePlayView extends JPanel {
                     return;
                 }
 
-                // Konversi posisi layar ke dunia dengan transform yang sama seperti renderer.
+                // Cek klik langsung pada Kabut Pedih (pakai proyeksi fokal agar 100% cocok dengan tampilan)
+                if (selectedTroopIndex < 0) {
+                    HazardFog clickedFog = findFogAtScreen(mouseX, mouseY, curCamY);
+                    if (clickedFog != null && presenter != null) {
+                        commandTarget = new Point(mouseX, mouseY);
+                        commandMarkerTime = System.currentTimeMillis();
+                        presenter.onMouseClick(mouseX, mouseY,
+                            (int) Math.round(clickedFog.getX() + clickedFog.getWidth() / 2.0),
+                            (int) Math.round(clickedFog.getY() + clickedFog.getHeight() / 2.0));
+                        return;
+                    }
+                }
+
+                // Konversi posisi layar ke dunia
                 int camY = curCamY;
-                int worldX = (int)Math.round(WorldProjection.unprojectX(mouseX, mouseY, camY));
-                int worldY = (int)Math.round(WorldProjection.unprojectY(mouseY, camY));
+                double[] focalWorld = unprojectFocal(mouseX, mouseY, roadCameraY(camY));
+                int worldX = (int) Math.round(WorldProjection.unprojectX(mouseX, mouseY, camY));
+                int worldY = (int) Math.round(WorldProjection.unprojectY(mouseY, camY));
 
                 // Pilihan unit bertahan sampai klik jalan yang valid.
                 if (selectedTroopIndex >= 0) {
                     if (isDropZoneValid(mouseX, mouseY) && presenter != null) {
+                        int unitH = selectedTroopIndex == TURRET_CARD_INDEX ? 60 : 64;
+                        if (focalWorld != null && isInsideFocalDropZone(focalWorld[0], focalWorld[1], unitH)
+                            && !WorldProjection.isInsidePlacementLaneScreen(mouseX, mouseY, camY,
+                                PLACEMENT_ROAD_INSET, GameStateModel.DROP_ZONE_MIN_Y + unitH)) {
+                            worldX = (int) Math.round(focalWorld[0]);
+                            worldY = (int) Math.round(focalWorld[1]);
+                        }
                         presenter.onMouseClick(mouseX, mouseY, worldX, worldY);
                     }
                     return;
@@ -303,6 +325,10 @@ public class GamePlayView extends JPanel {
                 commandTarget = new Point(mouseX, mouseY);
                 commandMarkerTime = System.currentTimeMillis();
                 if (presenter != null) {
+                    if (focalWorld != null) {
+                        worldX = (int) Math.round(focalWorld[0]);
+                        worldY = (int) Math.round(focalWorld[1]);
+                    }
                     presenter.onMouseClick(mouseX, mouseY, worldX, worldY);
                 }
             }
@@ -365,8 +391,7 @@ public class GamePlayView extends JPanel {
                     case KeyEvent.VK_2 -> selectOrDeploy(1);
                     case KeyEvent.VK_3 -> selectOrDeploy(2);
                     case KeyEvent.VK_4 -> selectOrDeploy(3);
-                    case KeyEvent.VK_5 -> selectOrDeploy(4);
-                    case KeyEvent.VK_T -> selectOrDeploy(5);
+                    case KeyEvent.VK_5, KeyEvent.VK_T -> selectOrDeploy(4);
                     case KeyEvent.VK_F3 -> { debugOverlayEnabled = !debugOverlayEnabled; repaint(); }
                     case KeyEvent.VK_UP, KeyEvent.VK_W -> {
                         if (presenter != null) presenter.scrollCamera(-160);
@@ -407,11 +432,13 @@ public class GamePlayView extends JPanel {
 
     /**
      * Select a card; deployment always needs a valid road click.
-     * @param index unit-card index (0-5)
+     * @param index unit-card index (0-4)
      */
     private void selectOrDeploy(int index) {
+        if (presenter != null && index >= 0 && index < CARD_TROOP_TYPES.length) {
+            presenter.setSelectedTroopType(CARD_TROOP_TYPES[index]);
+        }
         selectedTroopIndex = index;
-        if (presenter != null) presenter.setSelectedTroopType(index);
     }
 
     static double cameraTargetYAt(int y) {
@@ -462,12 +489,13 @@ public class GamePlayView extends JPanel {
         int camY = (int) Math.round(gameStateModel.getCameraY());
         float deltaTime = 16.67f; // ~60 FPS fixed timestep
 
-        // ===== 1. CITY BACKGROUND (Sky, planetary buildings, enemy base, atmospheric effects, street life) =====
+        // ===== 1. CITY BACKGROUND (Sky, Skyline, Ground from baseline, Horizon) =====
         cityBackgroundRenderer.render(g2, camY, deltaTime);
         renderDistantGate(g2, camY, 0, 0);
 
-        // ===== 2. ROAD SCANLINES (asphalt, curbs, lane markings, zebra crossings) =====
+        // ===== 2. ROAD SCANLINES & AVENUE BUILDINGS (Painter's Order in front of Palace) =====
         roadRenderer.render(g2, roadCameraY(camY), VIEWPORT_W, VIEWPORT_H);
+        cityBackgroundRenderer.renderAvenue(g2, camY);
         renderStartZone(g2, camY);
         cityBackgroundRenderer.renderForeground(g2, camY, deltaTime);
 
@@ -664,86 +692,66 @@ public class GamePlayView extends JPanel {
      * Buildings lean outward from planet center.
      */
     private double roadCameraY(double viewportCameraY) {
-        if (gameStateModel.isManualCameraActive()) {
-            return Math.min(RenderConfig.CAM_Y_MAX,
-                viewportCameraY + GameStateModel.VIEWPORT_HEIGHT);
-        }
-        boolean hasFrontline = gameStateModel.getPlayerTroops().stream().anyMatch(t -> t.isActive());
-        return hasFrontline
-            ? Math.min(RenderConfig.CAM_Y_MAX, viewportCameraY + GameStateModel.VIEWPORT_HEIGHT)
-            : RenderConfig.CAM_Y_MAX;
+        return Math.min(RenderConfig.CAM_Y_MAX, viewportCameraY + GameStateModel.VIEWPORT_HEIGHT);
     }
 
-    private void renderRoadWithCurvature(Graphics2D g2, int camY) {
-        final int strips = 96;
-        Polygon road = new Polygon();
-        Polygon leftEdge = new Polygon();
-        Polygon rightEdge = new Polygon();
-        int start = Math.max(0, camY);
-        int end = Math.min(GameStateModel.WORLD_HEIGHT, camY + VIEWPORT_H);
-        double firstY = WorldProjection.projectY(start, camY);
-        double lastY = WorldProjection.projectY(end, camY);
-        double step = Math.max(1.0, (end - start) / (double)strips);
-        for (int i = 0; i <= strips; i++) {
-            double worldY = Math.min(end, start + i * step);
-            double center = WorldProjection.roadCenterAt(worldY, camY);
-            double halfWidth = WorldProjection.roadWidthAt(worldY, camY) / 2.0;
-            int screenY = (int)Math.round(WorldProjection.projectY(worldY, camY));
-            leftEdge.addPoint((int)Math.round(center - halfWidth), screenY);
-            rightEdge.addPoint((int)Math.round(center + halfWidth), screenY);
-        }
-        for (int i = 0; i < leftEdge.npoints; i++) road.addPoint(leftEdge.xpoints[i], leftEdge.ypoints[i]);
-        for (int i = rightEdge.npoints - 1; i >= 0; i--) road.addPoint(rightEdge.xpoints[i], rightEdge.ypoints[i]);
+    private double[] unprojectFocal(int sx, int sy, double roadCamY) {
+        double scale = (sy - RenderConfig.HORIZON_Y) / RenderConfig.GROUND_PX;
+        if (!(scale > 0.02)) return null;
+        double z = RenderConfig.FOCAL * (1.0 / scale - 1.0);
+        double wy = roadCamY - z;
+        double wx = RenderConfig.CAM_X + (sx - RenderConfig.CAM_X) / scale;
+        return new double[]{wx, wy};
+    }
 
-        Polygon leftWalk = new Polygon();
-        Polygon rightWalk = new Polygon();
-        for (int i = 0; i < leftEdge.npoints; i++) {
-            double worldY = start + i * step;
-            int walkWidth = (int)Math.round(26 * WorldProjection.scaleAt(worldY, camY));
-            leftWalk.addPoint(leftEdge.xpoints[i] - walkWidth, leftEdge.ypoints[i]);
-            rightWalk.addPoint(rightEdge.xpoints[i], rightEdge.ypoints[i]);
-        }
-        for (int i = leftEdge.npoints - 1; i >= 0; i--) {
-            double worldY = start + i * step;
-            int walkWidth = (int)Math.round(26 * WorldProjection.scaleAt(worldY, camY));
-            leftWalk.addPoint(leftEdge.xpoints[i], leftEdge.ypoints[i]);
-            rightWalk.addPoint(rightEdge.xpoints[i] + walkWidth, rightEdge.ypoints[i]);
-        }
-        g2.setColor(COLOR_SIDEWALK);
-        g2.fillPolygon(leftWalk);
-        g2.fillPolygon(rightWalk);
-        g2.setColor(COLOR_ROAD_GRAD1);
-        g2.fillPolygon(road);
+    private boolean isInsideFocalDropZone(double worldX, double worldY, int unitHeight) {
+        return worldX >= WorldProjection.ROAD_WORLD_LEFT + PLACEMENT_ROAD_INSET
+            && worldX <= WorldProjection.ROAD_WORLD_RIGHT - PLACEMENT_ROAD_INSET
+            && worldY >= 0.0
+            && worldY <= GameStateModel.DROP_ZONE_MAX_Y;
+    }
 
-        g2.setStroke(STROKE_2);
-        for (int i = 0; i < leftEdge.npoints - 1; i++) {
-            double scale = (double)i / (leftEdge.npoints - 1);
-            g2.setColor(((i / 2) & 1) == 0 ? COLOR_CURB_GOLD : COLOR_CURB_DARK);
-            g2.drawLine(leftEdge.xpoints[i], leftEdge.ypoints[i], leftEdge.xpoints[i + 1], leftEdge.ypoints[i + 1]);
-            g2.drawLine(rightEdge.xpoints[i], rightEdge.ypoints[i], rightEdge.xpoints[i + 1], rightEdge.ypoints[i + 1]);
+    private HazardFog findFogAtScreen(int sx, int sy, int camY) {
+        double roadCamY = roadCameraY(camY);
+        for (HazardFog fog : gameStateModel.getHazards()) {
+            if (!fog.isActive()) continue;
+            int[] b = projectFocalBounds(fog.getX(), fog.getY(), fog.getWidth(), fog.getHeight(), roadCamY);
+            int hitW = Math.max(32, b[2] + 16);
+            int hitH = Math.max(32, b[3] + 16);
+            int hitX = b[0] + (b[2] - hitW) / 2;
+            int hitY = b[1] + (b[3] - hitH) / 2;
+            if (sx >= hitX && sx <= hitX + hitW && sy >= hitY && sy <= hitY + hitH) {
+                return fog;
+            }
         }
-        g2.setColor(COLOR_CURB_LINE);
-        g2.setStroke(STROKE_1);
-        g2.drawPolyline(leftEdge.xpoints, leftEdge.ypoints, leftEdge.npoints);
-        g2.drawPolyline(rightEdge.xpoints, rightEdge.ypoints, rightEdge.npoints);
+        return null;
+    }
 
-        g2.setColor(COLOR_LANE_LINE);
-        for (double worldY = start; worldY <= end; worldY += 72) {
-            double depth = WorldProjection.depthAt(worldY, camY);
-            double scale = WorldProjection.scaleAt(worldY, camY);
-            int dashH = Math.max(2, (int)Math.round(19 * scale));
-            double y = WorldProjection.projectY(worldY, camY);
-            double center = WorldProjection.roadCenterAt(worldY, camY);
-            g2.setStroke(new BasicStroke(Math.max(1f, (float)(3 * scale))));
-            g2.drawLine((int)center, (int)y, (int)center, (int)y + dashH);
-            double half = WorldProjection.roadWidthAt(worldY, camY) * 0.29;
-            g2.setColor(COLOR_SIDE_LANE);
-            g2.drawLine((int)(center - half), (int)y, (int)(center - half), (int)y + dashH);
-            g2.drawLine((int)(center + half), (int)y, (int)(center + half), (int)y + dashH);
-            g2.setColor(COLOR_LANE_LINE);
-        }
-        renderZebraCrossingsCurved(g2, camY);
-        renderStartZone(g2, camY);
+    private double projectFocalScale(double worldY, double roadCamY) {
+        double z = roadCamY - worldY;
+        if (z < RenderConfig.Z_NEAR) return -1.0;
+        return RenderConfig.FOCAL / (RenderConfig.FOCAL + z);
+    }
+
+    private double projectFocalX(double worldX, double scale) {
+        return RenderConfig.CAM_X + (worldX - RenderConfig.CAM_X) * scale;
+    }
+
+    private double projectFocalY(double scale) {
+        return RenderConfig.HORIZON_Y + RenderConfig.GROUND_PX * scale;
+    }
+
+    private int[] projectFocalBounds(double worldX, double worldY, double width, double height, double roadCamY) {
+        double footY = worldY + height;
+        double scale = projectFocalScale(footY, roadCamY);
+        if (scale <= 0.02) return new int[]{0, -9999, 1, 1};
+        double sxCenter = projectFocalX(worldX + width / 2.0, scale);
+        double syFoot = projectFocalY(scale);
+        int w = Math.max(1, (int) Math.round(width * scale));
+        int h = Math.max(1, (int) Math.round(height * scale));
+        int left = (int) Math.round(sxCenter - w / 2.0);
+        int top = (int) Math.round(syFoot - h);
+        return new int[]{left, top, w, h};
     }
 
     private void renderDistantGate(Graphics2D g2, int camY, double firstY, double lastY) {
@@ -751,95 +759,65 @@ public class GamePlayView extends JPanel {
         String key = level == 1 ? "markas_level1" : level == 2 ? "markas_level2" : "gerbang_istana";
         BufferedImage gate = assetManager.getImage(key);
         if (gate == null) return;
-        double maxHeightScale = Math.max(0.01, (WorldProjection.HORIZON_Y - 58.0) / gate.getHeight());
-        double desiredScale = level == 3 ? 0.62 : 0.35;
+        double roadCamY = roadCameraY(camY);
+        double gateScale = projectFocalScale(0.0, roadCamY);
+        if (gateScale <= 0.0) gateScale = 0.22;
+        double baselineY = projectFocalY(gateScale);
+        // Ensure gate always sits cleanly on the horizon/road end
+        int baseline = (int) Math.round(Math.max(RenderConfig.HORIZON_Y + 4, baselineY));
+        double maxHeightScale = Math.max(0.05, (baseline - 56.0) / gate.getHeight());
+        double desiredScale = (level == 3 ? 0.56 : 0.34) * (0.85 + gateScale * 0.75);
         double scale = Math.min(desiredScale,
             Math.min(maxHeightScale, (getWidth() * 0.72) / gate.getWidth()));
-        int targetW = Math.max(1, (int)Math.round(gate.getWidth() * scale));
-        int targetH = Math.max(1, (int)Math.round(gate.getHeight() * scale));
-        int center = (int)Math.round(WorldProjection.roadCenterAt(0, camY));
-        int baseline = WorldProjection.HORIZON_Y - 2;
+        int targetW = Math.max(1, (int) Math.round(gate.getWidth() * scale));
+        int targetH = Math.max(1, (int) Math.round(gate.getHeight() * scale));
+        int center = (int) Math.round(RenderConfig.CAM_X);
         g2.drawImage(gate, center - targetW / 2, baseline - targetH, targetW, targetH, null);
     }
 
     private void renderStartZone(Graphics2D g2, int camY) {
+        double roadCamY = roadCameraY(camY);
         double firstWorldY = GameStateModel.DROP_ZONE_MIN_Y;
         double lastWorldY = GameStateModel.DROP_ZONE_MAX_Y;
-        Polygon staging = new Polygon();
-        for (int i = 0; i <= 12; i++) {
-            double worldY = firstWorldY + (lastWorldY - firstWorldY) * i / 12.0;
-            staging.addPoint((int)Math.round(WorldProjection.projectX(220, worldY, camY)),
-                (int)Math.round(WorldProjection.projectY(worldY, camY)));
-        }
-        for (int i = 12; i >= 0; i--) {
-            double worldY = firstWorldY + (lastWorldY - firstWorldY) * i / 12.0;
-            staging.addPoint((int)Math.round(WorldProjection.projectX(580, worldY, camY)),
-                (int)Math.round(WorldProjection.projectY(worldY, camY)));
-        }
+        double sTop = projectFocalScale(firstWorldY, roadCamY);
+        double sBot = projectFocalScale(lastWorldY, roadCamY);
+        if (sTop <= 0.05 || sBot <= 0.05) return;
+
+        int topY = (int) Math.round(projectFocalY(sTop));
+        int botY = (int) Math.round(projectFocalY(sBot));
+        if (botY < RenderConfig.HORIZON_Y || topY > DECK_Y) return;
+
+        int topLeftX = (int) Math.round(projectFocalX(232, sTop));
+        int topRightX = (int) Math.round(projectFocalX(568, sTop));
+        int botLeftX = (int) Math.round(projectFocalX(232, sBot));
+        int botRightX = (int) Math.round(projectFocalX(568, sBot));
+
+        Polygon staging = new Polygon(
+            new int[]{topLeftX, topRightX, botRightX, botLeftX},
+            new int[]{topY, topY, botY, botY},
+            4
+        );
         g2.setColor(COLOR_STAGE_FILL);
         g2.fillPolygon(staging);
+
         g2.setColor(COLOR_STAGE_EDGE);
         g2.setStroke(STROKE_2);
-        int firstScreenY = (int)Math.round(WorldProjection.projectY(firstWorldY, camY));
-        int lastScreenY = (int)Math.round(WorldProjection.projectY(lastWorldY, camY));
-        g2.drawLine((int)Math.round(WorldProjection.projectX(220, firstWorldY, camY)), firstScreenY,
-            (int)Math.round(WorldProjection.projectX(580, firstWorldY, camY)), firstScreenY);
-        g2.drawLine((int)Math.round(WorldProjection.projectX(220, lastWorldY, camY)), lastScreenY,
-            (int)Math.round(WorldProjection.projectX(580, lastWorldY, camY)), lastScreenY);
-        if (firstScreenY >= WorldProjection.HORIZON_Y && firstScreenY < DECK_Y) {
-            String label = "PANGKAL PASUKAN";
+        g2.drawPolygon(staging);
+
+        if (topY >= RenderConfig.HORIZON_Y && topY < DECK_Y) {
+            String label = "PANGKAL PASUKAN · KLIK UNTUK KERAHKAN";
             g2.setFont(FONT_HUD_9);
             int textW = g2.getFontMetrics().stringWidth(label);
-            int labelX = (int)Math.round(WorldProjection.roadCenterAt(firstWorldY, camY) - textW / 2.0);
-            g2.setColor(new Color(15, 18, 24, 220));
-            g2.fillRoundRect(labelX - 6, firstScreenY - 19, textW + 12, 16, 6, 6);
+            int labelX = (int) Math.round(RenderConfig.CAM_X - textW / 2.0);
+            g2.setColor(new Color(15, 18, 24, 225));
+            g2.fillRoundRect(labelX - 8, topY - 20, textW + 16, 17, 6, 6);
+            g2.setColor(COLOR_GOLD_BORDER);
+            g2.setStroke(STROKE_1);
+            g2.drawRoundRect(labelX - 8, topY - 20, textW + 16, 17, 6, 6);
             g2.setColor(COLOR_GOLD_TEXT);
-            g2.drawString(label, labelX, firstScreenY - 7);
+            g2.drawString(label, labelX, topY - 8);
         }
     }
-
-    private void renderZebraCrossingsCurved(Graphics2D g2, int camY) {
-        for (int worldY : new int[]{420, 850, 1320, 1860}) {
-            if (!WorldProjection.isWorldYVisible(worldY, camY)) continue;
-            double screenY = WorldProjection.projectY(worldY, camY);
-            if (screenY < WorldProjection.HORIZON_Y - 30 || screenY > getHeight()) continue;
-            double center = WorldProjection.roadCenterAt(worldY, camY);
-            double width = WorldProjection.roadWidthAt(worldY, camY) * .88;
-            double scale = WorldProjection.scaleAt(worldY, camY);
-            int stripeH = Math.max(2, (int)Math.round(12 * scale));
-            int gap = Math.max(3, (int)Math.round(12 * scale));
-            int stripeW = Math.max(2, (int)Math.round(18 * scale));
-            int first = (int)Math.round(center - width / 2.0);
-            g2.setColor(COLOR_ZEBRA);
-            for (double x = first; x < center + width / 2; x += stripeW + gap) {
-                g2.fillRect((int)x, (int)screenY, stripeW, stripeH);
-            }
-        }
-    }
-    
-    // ========== DEPRECATED OLD METHODS (REMOVED) ==========
-    /*
-    @Deprecated
-    private void renderRoadAndSidewalks(Graphics2D g2, int camY) { ... }
-    
-    @Deprecated
-    private void renderDistantHorizon(Graphics2D g2, int camY) { ... }
-    
-    @Deprecated
-    private void renderWorld(Graphics2D g2, int camY) { ... }
-    
-    @Deprecated
-    private void renderScenery(Graphics2D g2, int camY) { ... }
-    
-    @Deprecated
-    private void renderZebraCrossings(Graphics2D g2, int camY) { ... }
-    
-    @Deprecated
-    private void drawCityFlanks(...) { ... }
-    
-    @Deprecated
-    private void drawAlwaysVisibleBase(...) { ... }
-    */
 
     // ========== 2. RENDER ENTITAS & COMBAT ==========
     
@@ -858,10 +836,11 @@ public class GamePlayView extends JPanel {
     }
 
     private void renderHazards(Graphics2D g2, int camY) {
+        double roadCamY = roadCameraY(camY);
         for (HazardFog hazard : gameStateModel.getHazards()) {
             if (!hazard.isActive()) continue;
-            int[] b = WorldProjection.projectBounds(hazard.getX(), hazard.getY(), hazard.getWidth(), hazard.getHeight(), camY);
-            if (b[1] + b[3] < WorldProjection.HORIZON_Y || b[1] > DECK_Y) continue;
+            int[] b = projectFocalBounds(hazard.getX(), hazard.getY(), hazard.getWidth(), hazard.getHeight(), roadCamY);
+            if (b[1] + b[3] < RenderConfig.HORIZON_Y || b[1] > DECK_Y) continue;
             BufferedImage sprite = hazard.getCurrentSprite();
             if (sprite == null) sprite = hazard.getSprite();
             if (sprite == null) sprite = assetManager.getImage("kabut_pedih_0");
@@ -875,19 +854,27 @@ public class GamePlayView extends JPanel {
                 copy.fillOval(b[0] + b[2] / 2, b[1] + b[3] / 5, b[2] / 2, b[3] / 2);
             }
             copy.dispose();
+            String fogLabel = "TAHAN KLIK: PADAMKAN";
             g2.setFont(FONT_HUD_9);
-            g2.setColor(new Color(254, 240, 138, 220));
-            g2.drawString("KLIK: PADAMKAN", b[0] + 4, b[1] - 4);
+            int flW = g2.getFontMetrics().stringWidth(fogLabel);
+            int flX = b[0] + (b[2] - flW) / 2;
+            int flY = b[1] - 6;
+            g2.setColor(new Color(15, 18, 24, 215));
+            g2.fillRoundRect(flX - 5, flY - 11, flW + 10, 14, 5, 5);
+            g2.setColor(new Color(254, 240, 138));
+            g2.drawString(fogLabel, flX, flY);
         }
     }
 
     private void renderTurrets(Graphics2D g2, int camY) {
         long now = System.currentTimeMillis();
+        double roadCamY = roadCameraY(camY);
         for (Turret turret : gameStateModel.getTurrets()) {
             if (!turret.isActive()) continue;
-            int[] b = WorldProjection.projectBounds(turret.getX(), turret.getY(), turret.getWidth(), turret.getHeight(), camY);
-            if (b[1] + b[3] < WorldProjection.HORIZON_Y || b[1] > DECK_Y) continue;
-            double scale = WorldProjection.scaleAt(turret.getY() + turret.getHeight(), camY);
+            int[] b = projectFocalBounds(turret.getX(), turret.getY(), turret.getWidth(), turret.getHeight(), roadCamY);
+            if (b[1] + b[3] < RenderConfig.HORIZON_Y || b[1] > DECK_Y) continue;
+            double scale = projectFocalScale(turret.getY() + turret.getHeight(), roadCamY);
+            if (scale <= 0) continue;
             int centerX = b[0] + b[2] / 2;
             int centerY = b[1] + b[3] / 2;
             int radius = Math.max(2, (int)Math.round(turret.getWaveRadius() * scale));
@@ -913,10 +900,16 @@ public class GamePlayView extends JPanel {
     }
 
     private void renderEnemies(Graphics2D g2, int camY) {
-        for (Enemy enemy : gameStateModel.getEnemies()) {
+        double roadCamY = roadCameraY(camY);
+        List<Enemy> sorted = new java.util.ArrayList<>(gameStateModel.getEnemies());
+        sorted.sort(java.util.Comparator.comparingDouble(Enemy::getY));
+        for (Enemy enemy : sorted) {
             if (!enemy.isActive()) continue;
-            int[] b = WorldProjection.projectBounds(enemy.getX(), enemy.getY(), enemy.getWidth(), enemy.getHeight(), camY);
-            if (b[1] + b[3] < WorldProjection.HORIZON_Y || b[1] > DECK_Y) continue;
+            double vW = (enemy instanceof MobilSemprot) ? enemy.getWidth() * 1.65 : enemy.getWidth();
+            double vH = (enemy instanceof MobilSemprot) ? enemy.getHeight() * 1.55 : enemy.getHeight();
+            int[] b = projectFocalBounds(enemy.getX() - (vW - enemy.getWidth()) / 2.0,
+                enemy.getY() - (vH - enemy.getHeight()), vW, vH, roadCamY);
+            if (b[1] + b[3] < RenderConfig.HORIZON_Y || b[1] > DECK_Y) continue;
             if (isEnemyConcealedByFog(enemy)) {
                 g2.setFont(FONT_HUD_9);
                 g2.setColor(new Color(240, 240, 240, 160));
@@ -933,10 +926,13 @@ public class GamePlayView extends JPanel {
     }
 
     private void renderTroops(Graphics2D g2, int camY) {
-        for (Troop troop : gameStateModel.getPlayerTroops()) {
+        double roadCamY = roadCameraY(camY);
+        List<Troop> sorted = new java.util.ArrayList<>(gameStateModel.getPlayerTroops());
+        sorted.sort(java.util.Comparator.comparingDouble(Troop::getY));
+        for (Troop troop : sorted) {
             if (!troop.isActive()) continue;
-            int[] b = WorldProjection.projectBounds(troop.getX(), troop.getY(), troop.getWidth(), troop.getHeight(), camY);
-            if (b[1] + b[3] < WorldProjection.HORIZON_Y || b[1] > DECK_Y) continue;
+            int[] b = projectFocalBounds(troop.getX(), troop.getY(), troop.getWidth(), troop.getHeight(), roadCamY);
+            if (b[1] + b[3] < RenderConfig.HORIZON_Y || b[1] > DECK_Y) continue;
             g2.setColor(COLOR_SHADOW);
             g2.fillOval(b[0] + b[2] / 6, b[1] + b[3] - Math.max(2, b[3] / 10), b[2] * 2 / 3, Math.max(3, b[3] / 8));
             BufferedImage sprite = troop.getCurrentSprite();
@@ -954,9 +950,10 @@ public class GamePlayView extends JPanel {
     private void renderTimRedamResponders(Graphics2D g2, int camY) {
         List<com.ecowarrior.model.entity.TimRedamResponder> responders = gameStateModel.getTimRedamResponders();
         if (responders == null || responders.isEmpty()) return;
+        double roadCamY = roadCameraY(camY);
         for (com.ecowarrior.model.entity.TimRedamResponder responder : responders) {
-            int[] b = WorldProjection.projectBounds(responder.getX(), responder.getY(), 48, 48, camY);
-            if (b[1] + b[3] < WorldProjection.HORIZON_Y || b[1] > DECK_Y) continue;
+            int[] b = projectFocalBounds(responder.getX(), responder.getY(), 48, 48, roadCamY);
+            if (b[1] + b[3] < RenderConfig.HORIZON_Y || b[1] > DECK_Y) continue;
             g2.setColor(COLOR_SHADOW);
             g2.fillOval(b[0] + b[2] / 6, b[1] + b[3] - Math.max(2, b[3] / 10), b[2] * 2 / 3, Math.max(3, b[3] / 8));
             BufferedImage sprite = responder.getCurrentSprite();
@@ -975,12 +972,14 @@ public class GamePlayView extends JPanel {
     }
 
     private void renderProjectiles(Graphics2D g2, int camY) {
+        double roadCamY = roadCameraY(camY);
         for (Projectile projectile : gameStateModel.getProjectiles()) {
             if (!projectile.isActive()) continue;
-            double screenY = WorldProjection.projectY(projectile.getY(), camY);
-            if (screenY < WorldProjection.HORIZON_Y - 16 || screenY > DECK_Y + 16) continue;
-            double scale = WorldProjection.scaleAt(projectile.getY(), camY);
-            int x = (int)Math.round(WorldProjection.projectX(projectile.getX(), projectile.getY(), camY));
+            double scale = projectFocalScale(projectile.getY(), roadCamY);
+            if (scale <= 0.02) continue;
+            double screenY = projectFocalY(scale);
+            if (screenY < RenderConfig.HORIZON_Y - 16 || screenY > DECK_Y + 16) continue;
+            int x = (int)Math.round(projectFocalX(projectile.getX(), scale));
             int y = (int)Math.round(screenY);
             int size = Math.max(2, (int)Math.round(14 * scale));
             if (projectile.getType() == Projectile.ProjectileType.WATER_SPRAY
@@ -1044,11 +1043,14 @@ public class GamePlayView extends JPanel {
     }
 
     public boolean isDropZoneValid(int sx, int sy) {
-        if (selectedTroopIndex < 0 || sy < WorldProjection.HORIZON_Y || sy >= DECK_Y) return false;
+        if (selectedTroopIndex < 0 || sy < RenderConfig.HORIZON_Y || sy >= DECK_Y) return false;
         double cameraY = gameStateModel.getCameraY();
         int unitHeight = selectedTroopIndex == TURRET_CARD_INDEX ? 60 : 64;
-        if (!WorldProjection.isInsidePlacementLaneScreen(sx, sy, cameraY,
-            PLACEMENT_ROAD_INSET, GameStateModel.DROP_ZONE_MIN_Y + unitHeight)) return false;
+        double[] focalWorld = unprojectFocal(sx, sy, roadCameraY(cameraY));
+        boolean focalValid = focalWorld != null && isInsideFocalDropZone(focalWorld[0], focalWorld[1], unitHeight);
+        boolean legacyValid = WorldProjection.isInsidePlacementLaneScreen(sx, sy, cameraY,
+            PLACEMENT_ROAD_INSET, GameStateModel.DROP_ZONE_MIN_Y + unitHeight);
+        if (!focalValid && !legacyValid) return false;
         boolean jammerActive = presenter != null && presenter.isJammerActive();
         if (selectedTroopIndex >= CARD_COSTS.length) return false;
         int cost = CARD_COSTS[selectedTroopIndex];
@@ -1116,15 +1118,18 @@ public class GamePlayView extends JPanel {
             BufferedImage ghostImg = assetManager.getImage(CARD_SPRITES[selectedTroopIndex]);
             int worldHeight = selectedTroopIndex == TURRET_CARD_INDEX ? 60 : 64;
             int worldWidth = 48;
-            double worldY = WorldProjection.unprojectY(mouseY, camY);
-            double worldX = WorldProjection.unprojectX(mouseX, mouseY, camY);
-            int[] previewBounds = WorldProjection.projectBounds(worldX - worldWidth / 2.0,
-                worldY - worldHeight, worldWidth, worldHeight, camY);
+            double roadCamY = roadCameraY(camY);
+            double[] focal = unprojectFocal(mouseX, mouseY, roadCamY);
+            double worldX = focal != null ? focal[0] : WorldProjection.unprojectX(mouseX, mouseY, camY);
+            double worldY = focal != null ? focal[1] : WorldProjection.unprojectY(mouseY, camY);
+            int[] previewBounds = projectFocalBounds(worldX - worldWidth / 2.0,
+                worldY - worldHeight, worldWidth, worldHeight, roadCamY);
             int targetX = previewBounds[0];
             int targetY = previewBounds[1];
             int gw = previewBounds[2];
             int gh = previewBounds[3];
-            double scale = WorldProjection.scaleAt(worldY, camY);
+            double scale = projectFocalScale(worldY, roadCamY);
+            if (scale <= 0.05) scale = 0.5;
 
             // Lingkaran status di bawah kaki unit
             gCopy.setColor(isValid ? new Color(74, 222, 128, 160) : new Color(239, 68, 68, 180));
@@ -1140,11 +1145,9 @@ public class GamePlayView extends JPanel {
                 gCopy.drawImage(ghostImg, targetX, targetY, gw, gh, null);
             }
 
-            // Teks status di atas kepala
+            // Teks status di atas kepala (pakai koordinat fokal agar 100% akurat)
             gCopy.setFont(hudFontSm);
-            String statusText = isValid ? "SIAP" : placementRejectReason(
-                WorldProjection.unprojectX(mouseX, mouseY, camY),
-                WorldProjection.unprojectY(mouseY, camY));
+            String statusText = isValid ? "SIAP" : placementRejectReason(worldX, worldY);
             int tw = gCopy.getFontMetrics().stringWidth(statusText);
             int badgeW = tw + 12;
             int badgeH = 18;
@@ -1180,22 +1183,23 @@ public class GamePlayView extends JPanel {
         int gw = CAMERA_GAUGE_W;
         int gh = CAMERA_GAUGE_H;
 
-        g2.setColor(COLOR_GAUGE_BG);
-        g2.fillRoundRect(gx, gy, gw, gh, 8, 8);
+        g2.setColor(new Color(14, 18, 26, 215));
+        g2.fillRoundRect(gx, gy, gw, gh, 10, 10);
         g2.setColor(COLOR_GAUGE_BORDER);
-        g2.setStroke(STROKE_1_5);
-        g2.drawRoundRect(gx, gy, gw, gh, 8, 8);
+        g2.setStroke(STROKE_1);
+        g2.drawRoundRect(gx, gy, gw, gh, 10, 10);
 
-        g2.setFont(FONT_EMOJI_12);
+        g2.setFont(FONT_HUD_9);
         g2.setColor(COLOR_GOLD_BORDER);
-        g2.drawString("🏛️", gx + 3, gy + 15);
-        g2.drawString("🚩", gx + 3, gy + gh - 6);
+        g2.drawString("ISTANA", gx + 5, gy + 14);
+        g2.setColor(COLOR_ZONE_TEXT);
+        g2.drawString("PANGKAL", gx + 3, gy + gh - 7);
 
         int railTop = CAMERA_RAIL_TOP;
         int railBot = CAMERA_RAIL_BOTTOM;
         int railH = railBot - railTop;
         g2.setColor(COLOR_GAUGE_RAIL);
-        g2.drawLine(gx + gw / 2, railTop, gx + gw / 2, railBot);
+        g2.fillRect(gx + gw / 2 - 2, railTop, 4, railH);
 
         g2.setColor(COLOR_HP_RED);
         for (Enemy e : gameStateModel.getEnemies()) {
@@ -1218,21 +1222,26 @@ public class GamePlayView extends JPanel {
         int viewBoxY = (int) (railTop + camPct * (railH - viewBoxH));
 
         g2.setColor(COLOR_GAUGE_VIEW_BG);
-        g2.fillRoundRect(gx + 2, viewBoxY, gw - 4, viewBoxH, 4, 4);
+        g2.fillRoundRect(gx + 3, viewBoxY, gw - 6, viewBoxH, 5, 5);
         g2.setColor(COLOR_GOLD_BORDER);
         g2.setStroke(STROKE_1_5);
-        g2.drawRoundRect(gx + 2, viewBoxY, gw - 4, viewBoxH, 4, 4);
+        g2.drawRoundRect(gx + 3, viewBoxY, gw - 6, viewBoxH, 5, 5);
 
         g2.setColor(COLOR_NAV_BTN_BG);
-        g2.fillRoundRect(CAMERA_BUTTON_X, CAMERA_TOP_BUTTON_Y, CAMERA_BUTTON_W, 20, 5, 5);
+        g2.fillRoundRect(CAMERA_BUTTON_X, CAMERA_TOP_BUTTON_Y, CAMERA_BUTTON_W, 19, 6, 6);
+        g2.setColor(COLOR_GAUGE_BORDER);
+        g2.setStroke(STROKE_1);
+        g2.drawRoundRect(CAMERA_BUTTON_X, CAMERA_TOP_BUTTON_Y, CAMERA_BUTTON_W, 19, 6, 6);
         g2.setColor(COLOR_GOLD_BORDER);
         g2.setFont(FONT_HUD_9);
-        g2.drawString("TOP", CAMERA_BUTTON_X + 7, CAMERA_TOP_BUTTON_Y + 14);
+        g2.drawString("TOP", CAMERA_BUTTON_X + 16, CAMERA_TOP_BUTTON_Y + 13);
 
         g2.setColor(COLOR_NAV_BTN_BG);
-        g2.fillRoundRect(CAMERA_BUTTON_X, CAMERA_BOTTOM_BUTTON_Y, CAMERA_BUTTON_W, 20, 5, 5);
+        g2.fillRoundRect(CAMERA_BUTTON_X, CAMERA_BOTTOM_BUTTON_Y, CAMERA_BUTTON_W, 19, 6, 6);
+        g2.setColor(COLOR_GAUGE_BORDER);
+        g2.drawRoundRect(CAMERA_BUTTON_X, CAMERA_BOTTOM_BUTTON_Y, CAMERA_BUTTON_W, 19, 6, 6);
         g2.setColor(COLOR_ZONE_TEXT);
-        g2.drawString("BOT", CAMERA_BUTTON_X + 7, CAMERA_BOTTOM_BUTTON_Y + 14);
+        g2.drawString("BOT", CAMERA_BUTTON_X + 16, CAMERA_BOTTOM_BUTTON_Y + 13);
     }
 
     /** Floating Pill Status Kamera Manual */
@@ -1259,80 +1268,118 @@ public class GamePlayView extends JPanel {
 
     private void renderTopHUD(Graphics2D g2) {
         int w = getWidth();
-        g2.setColor(new Color(15, 18, 24, 228));
-        g2.fillRoundRect(10, 8, w - 20, 42, 12, 12);
+        g2.setColor(new Color(14, 17, 24, 232));
+        g2.fillRoundRect(10, 8, w - 20, 42, 10, 10);
         g2.setColor(COLOR_GOLD_BORDER);
         g2.setStroke(STROKE_1);
-        g2.drawRoundRect(10, 8, w - 20, 42, 12, 12);
+        g2.drawRoundRect(10, 8, w - 20, 42, 10, 10);
 
+        // Poin Kebersamaan Pill
+        g2.setColor(new Color(45, 36, 16));
+        g2.fillRoundRect(18, 14, 92, 30, 7, 7);
+        g2.setColor(COLOR_GOLD_BORDER);
+        g2.drawRoundRect(18, 14, 92, 30, 7, 7);
+        g2.setFont(FONT_HUD_9);
+        g2.setColor(COLOR_GOLD_BORDER);
+        g2.drawString("POIN", 25, 33);
         g2.setFont(FONT_HUD_18);
         g2.setColor(COLOR_GOLD_TEXT);
-        g2.drawString("✊ " + gameStateModel.getSolidarityPoints(), 22, 35);
+        g2.drawString(String.valueOf(gameStateModel.getSolidarityPoints()), 56, 35);
+
+        // Level + Timer
         g2.setFont(FONT_HUD_SM);
         g2.setColor(COLOR_SLATE_TEXT);
         long sec = gameStateModel.getElapsedTime() / 1000;
         String timeStr = String.format("%02d:%02d", sec / 60, sec % 60);
         String lvlStr = switch (gameStateModel.getCurrentLevel()) {
-            case 1 -> "Simpang Kampus";
-            case 2 -> "Gedung Sidang";
-            case 3 -> "Gerbang Istana";
+            case 1 -> "Lv.1 Simpang Awal";
+            case 2 -> "Lv.2 Gedung Sidang";
+            case 3 -> "Lv.3 Gerbang WNK";
             default -> "Misi Aksi";
         };
-        g2.drawString(lvlStr + "  ·  " + timeStr, 118, 34);
+        g2.drawString(lvlStr, 122, 26);
+        g2.setFont(FONT_HUD_9);
+        g2.setColor(COLOR_MUTED_TEXT);
+        g2.drawString("WAKTU " + timeStr, 122, 40);
+
+        // Stats pills (Destroyer, Fire, Achievement, Gelar)
+        g2.setFont(FONT_HUD_9);
+        g2.setColor(COLOR_MUTED_TEXT);
+        g2.drawString("LAWAN", 285, 25);
+        g2.setFont(FONT_HUD);
         g2.setColor(COLOR_CREAM_TEXT);
-        g2.drawString("⚔ " + gameStateModel.getPlayerDestroyerCount(), 355, 34);
+        g2.drawString(String.valueOf(gameStateModel.getPlayerDestroyerCount()), 285, 40);
+
+        g2.setFont(FONT_HUD_9);
+        g2.setColor(COLOR_MUTED_TEXT);
+        g2.drawString("KABUT", 350, 25);
+        g2.setFont(FONT_HUD);
         g2.setColor(COLOR_COST_AFFORD_TXT);
-        g2.drawString("💧 " + gameStateModel.getPlayerFireCount(), 420, 34);
+        g2.drawString(String.valueOf(gameStateModel.getPlayerFireCount()), 350, 40);
+
+        g2.setFont(FONT_HUD_9);
+        g2.setColor(COLOR_MUTED_TEXT);
+        g2.drawString("SKOR", 415, 25);
+        g2.setFont(FONT_HUD);
         g2.setColor(COLOR_HP_ORANGE);
-        g2.drawString("★ " + gameStateModel.getPlayerAchievement(), 480, 34);
-        g2.setColor(COLOR_VOLUNTEER_TXT);
+        g2.drawString(String.valueOf(gameStateModel.getPlayerAchievement()), 415, 40);
+
         String title = switch (gameStateModel.getCurrentGelar()) {
             case 1 -> "Suara Kecil";
             case 2 -> "Barisan Panjang";
             case 3 -> "Sampai Gerbang";
             default -> "Pejuang Baru";
         };
-        g2.drawString(title, 548, 34);
+        g2.setFont(FONT_HUD_9);
+        g2.setColor(COLOR_MUTED_TEXT);
+        g2.drawString("GELAR", 482, 25);
+        g2.setFont(FONT_HUD_SM);
+        g2.setColor(COLOR_VOLUNTEER_TXT);
+        g2.drawString(title, 482, 40);
 
+        // Pause Button
         g2.setColor(COLOR_NAV_BTN_BG);
-        g2.fillRoundRect(w - 80, 14, 64, 28, 8, 8);
-        g2.setColor(COLOR_SLATE_TEXT);
-        g2.drawRoundRect(w - 80, 14, 64, 28, 8, 8);
-        g2.drawString("Jeda [P]", w - 72, 33);
+        g2.fillRoundRect(w - 88, 15, 72, 28, 7, 7);
+        g2.setColor(COLOR_GOLD_BORDER);
+        g2.drawRoundRect(w - 88, 15, 72, 28, 7, 7);
+        g2.setFont(FONT_HUD_SM);
+        g2.setColor(COLOR_CREAM_TEXT);
+        g2.drawString("Jeda [P]", w - 77, 33);
 
-        int barX = 170;
-        int barY = 56;
-        int barW = 460;
-        int barH = 22;
-        g2.setColor(new Color(15, 18, 24, 218));
+        // Sleek Quorum Progress Bar
+        int barX = 220;
+        int barY = 54;
+        int barW = 360;
+        int barH = 18;
+        g2.setColor(new Color(14, 17, 24, 220));
         g2.fillRoundRect(barX, barY, barW, barH, 9, 9);
         g2.setColor(COLOR_GAUGE_BORDER);
         g2.drawRoundRect(barX, barY, barW, barH, 9, 9);
         int pct = Math.max(0, Math.min(100, gameStateModel.getBreachedPercentage()));
-        int fillW = (int)Math.round((barW - 8) * pct / 100.0);
+        int fillW = (int)Math.round((barW - 6) * pct / 100.0);
         if (fillW > 0) {
             g2.setColor(pct >= 100 ? COLOR_GOLD_BORDER : COLOR_ZONE_TEXT);
-            g2.fillRoundRect(barX + 4, barY + 4, fillW, barH - 8, 6, 6);
+            g2.fillRoundRect(barX + 3, barY + 3, fillW, barH - 6, 6, 6);
         }
         g2.setFont(FONT_HUD_9);
         g2.setColor(Color.WHITE);
-        String quorum = "KUORUM  " + pct + "%   ·   " + gameStateModel.getTroopsBreachedCount() + "/" + gameStateModel.getTargetBreachedCount();
+        String quorum = "KUORUM " + pct + "% · " + gameStateModel.getTroopsBreachedCount() + "/" + gameStateModel.getTargetBreachedCount();
         int textW = g2.getFontMetrics().stringWidth(quorum);
-        g2.drawString(quorum, barX + (barW - textW) / 2, barY + 15);
+        g2.drawString(quorum, barX + (barW - textW) / 2, barY + 13);
     }
 
     private void renderBottomDeck(Graphics2D g2) {
         int w = getWidth();
 
         g2.setColor(COLOR_DOCK_BG);
-        g2.fillRoundRect(20, DECK_Y, w - 40, DECK_H, 16, 16);
+        g2.fillRoundRect(20, DECK_Y, w - 40, DECK_H, 14, 14);
         g2.setColor(COLOR_GOLD_BORDER);
         g2.setStroke(STROKE_1_5);
-        g2.drawRoundRect(20, DECK_Y, w - 40, DECK_H, 16, 16);
+        g2.drawRoundRect(20, DECK_Y, w - 40, DECK_H, 14, 14);
 
         g2.setFont(FONT_HUD_SM);
         g2.setColor(COLOR_SUBTITLE_TEXT);
-        g2.drawString("Pilih unit · klik zona hijau untuk turunkan · [1–5] pasukan · [T] Pos Suara · [P] jeda", 60, DECK_Y + 16);
+        g2.drawString("Pilih unit [1-4] / [T] Pos Suara · Klik di mana saja di jalan untuk turunkan · Tahan klik pada kabut · [P] Jeda", 42, DECK_Y + 18);
 
         boolean jammerActive = presenter != null && presenter.isJammerActive();
         for (int i = 0; i < CARD_COUNT; i++) {
@@ -1357,11 +1404,11 @@ public class GamePlayView extends JPanel {
                 g2.drawRoundRect(cx, cardY, CARD_W, CARD_H, 10, 10);
             }
 
-            g2.setColor(COLOR_GOLD_BORDER);
-            g2.fillRoundRect(cx + 4, cardY + 4, 24, 16, 4, 4);
-            g2.setFont(FONT_HUD_10);
+            g2.setColor(isSelected ? COLOR_GOLD_TEXT : COLOR_GOLD_BORDER);
+            g2.fillRoundRect(cx + 5, cardY + 5, 24, 15, 4, 4);
+            g2.setFont(FONT_HUD_9);
             g2.setColor(Color.BLACK);
-            g2.drawString(CARD_KEYS[i], cx + 6, cardY + 16);
+            g2.drawString(CARD_KEYS[i], cx + 8, cardY + 16);
 
             BufferedImage slotFrame = assetManager.getScaledImage(isSelected ? "slot_small_a" : "slot_small_b", 48, 52);
             if (slotFrame != null) {
@@ -1381,12 +1428,12 @@ public class GamePlayView extends JPanel {
             g2.drawString(CARD_NAMES[i], cx + (CARD_W - nw) / 2, cardY + 76);
 
             g2.setColor(canAfford ? COLOR_COST_AFFORD_BG : COLOR_COST_UNAFFORD_BG);
-            g2.fillRoundRect(cx + 10, cardY + 82, CARD_W - 20, 16, 6, 6);
-            g2.setFont(FONT_HUD_10);
+            g2.fillRoundRect(cx + 12, cardY + 81, CARD_W - 24, 16, 6, 6);
+            g2.setFont(FONT_HUD_9);
             g2.setColor(canAfford ? COLOR_COST_AFFORD_TXT : COLOR_COST_UNAFFORD_TXT);
-            String costStr = cost + " ✊";
+            String costStr = cost + " POIN";
             int cw = g2.getFontMetrics().stringWidth(costStr);
-            g2.drawString(costStr, cx + (CARD_W - cw) / 2, cardY + 94);
+            g2.drawString(costStr, cx + (CARD_W - cw) / 2, cardY + 93);
         }
     }
 

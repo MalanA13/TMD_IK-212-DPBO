@@ -39,19 +39,19 @@ public final class GameplayDeploymentInputTest {
         }
         java.awt.Rectangle firstCard = view.getCardBounds(0);
         java.awt.Rectangle secondCard = view.getCardBounds(1);
-        java.awt.Rectangle turretCard = view.getCardBounds(5);
+        java.awt.Rectangle turretCard = view.getCardBounds(4);
         java.awt.Rectangle deckBounds = new java.awt.Rectangle(20, 565, view.getWidth() - 40, 135);
         if (!deckBounds.contains(firstCard) || !deckBounds.contains(turretCard)
             || firstCard.width != secondCard.width || secondCard.x - firstCard.x - firstCard.width != 8
             || Math.abs((firstCard.x - deckBounds.x) - (deckBounds.x + deckBounds.width - turretCard.x - turretCard.width)) > 1) {
-            throw new AssertionError("six-card deck bounds, spacing, or side margins are inconsistent");
+            throw new AssertionError("five-card deck bounds, spacing, or side margins are inconsistent");
         }
         int deckStartX = firstCard.x;
         int cardX = firstCard.x + firstCard.width / 2;
         int cardY = firstCard.y + firstCard.height / 2;
         int initialPoints = model.getSolidarityPoints();
         pressKey(view, KeyEvent.VK_3);
-        if (presenter.getSelectedTroopType() != 2 || !model.getPlayerTroops().isEmpty()
+        if (presenter.getSelectedTroopType() != 3 || !model.getPlayerTroops().isEmpty()
             || model.getSolidarityPoints() != initialPoints) {
             throw new AssertionError("unit hotkey must select only; must not deploy without road click");
         }
@@ -81,14 +81,14 @@ public final class GameplayDeploymentInputTest {
         int sx = (int)Math.round(screen[0]);
         int sy = (int)Math.round(screen[1]);
         if (!view.isDropZoneValid(sx, sy)) throw new AssertionError("projected road center rejected as drop zone");
-        for (int index = 0; index < 6; index++) {
+        for (int index = 0; index < 5; index++) {
             view.setSelectedTroopIndex(index);
             java.awt.Rectangle card = view.getCardBounds(index);
             if (!card.contains(card.x, card.y) || !card.contains(card.x + card.width - 1, card.y + card.height - 1)
                 || card.contains(card.x + card.width, card.y + card.height / 2)) {
                 throw new AssertionError("card " + index + " hitbox does not match painted edges");
             }
-            if (index == 5) {
+            if (index == 4) {
                 double turretMinY = GameStateModel.DROP_ZONE_MIN_Y + 60;
                 double[] turretMin = WorldProjection.project(400, turretMinY, cameraY);
                 if (!view.isDropZoneValid((int)Math.round(turretMin[0]), (int)Math.round(turretMin[1]))) {
@@ -97,9 +97,9 @@ public final class GameplayDeploymentInputTest {
             }
         }
         presenter.setSelectedTroopType(0);
-        double[] outsideMuster = WorldProjection.project(400, 1999, cameraY);
-        if (view.isDropZoneValid((int)Math.round(outsideMuster[0]), (int)Math.round(outsideMuster[1]))) {
-            throw new AssertionError("road above muster zone must not accept troop deployment");
+        double[] roadAboveMuster = WorldProjection.project(400, 1900, cameraY);
+        if (!view.isDropZoneValid((int)Math.round(roadAboveMuster[0]), (int)Math.round(roadAboveMuster[1]))) {
+            throw new AssertionError("road above muster zone should allow deploying from Muster Zone");
         }
         SwingUtilities.invokeAndWait(() -> {
             view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_PRESSED, 3L,
@@ -142,23 +142,7 @@ public final class GameplayDeploymentInputTest {
             throw new AssertionError("drag-release on projected road failed");
         }
 
-        int pointsBeforeTimRedam = model.getSolidarityPoints();
-        java.awt.Rectangle timRedamCard = view.getCardBounds(2);
-        int timRedamCardX = timRedamCard.x + timRedamCard.width / 2;
-        SwingUtilities.invokeAndWait(() -> {
-            view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_PRESSED, 23L,
-                MouseEvent.BUTTON1_DOWN_MASK, timRedamCardX, cardY, 1, false, MouseEvent.BUTTON1));
-            view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_RELEASED, 24L,
-                0, timRedamCardX, cardY, 1, false, MouseEvent.BUTTON1));
-            view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_PRESSED, 25L,
-                MouseEvent.BUTTON1_DOWN_MASK, sx, sy, 1, false, MouseEvent.BUTTON1));
-        });
-        if (!(model.getPlayerTroops().get(2) instanceof TimRedam)
-            || model.getSolidarityPoints() != pointsBeforeTimRedam - 40) {
-            throw new AssertionError("Tim Redam card must deploy the correct unit at cost 40");
-        }
-
-        java.awt.Rectangle kampusCard = view.getCardBounds(3);
+        java.awt.Rectangle kampusCard = view.getCardBounds(2);
         int kampusCardX = kampusCard.x + kampusCard.width / 2;
         SwingUtilities.invokeAndWait(() -> {
             view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_PRESSED, 26L,
@@ -168,11 +152,11 @@ public final class GameplayDeploymentInputTest {
             view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_PRESSED, 28L,
                 MouseEvent.BUTTON1_DOWN_MASK, sx, sy, 1, false, MouseEvent.BUTTON1));
         });
-        if (!(model.getPlayerTroops().get(3) instanceof BarisanKampus)) {
+        if (!(model.getPlayerTroops().get(2) instanceof BarisanKampus)) {
             throw new AssertionError("Barisan Kampus card index changed or deployed wrong unit");
         }
 
-        java.awt.Rectangle suaraCard = view.getCardBounds(4);
+        java.awt.Rectangle suaraCard = view.getCardBounds(3);
         int suaraCardX = suaraCard.x + suaraCard.width / 2;
         SwingUtilities.invokeAndWait(() -> {
             view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_PRESSED, 29L,
@@ -182,8 +166,8 @@ public final class GameplayDeploymentInputTest {
             view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_PRESSED, 31L,
                 MouseEvent.BUTTON1_DOWN_MASK, sx, sy, 1, false, MouseEvent.BUTTON1));
         });
-        if (!(model.getPlayerTroops().get(4) instanceof SuaraTajam)) {
-            throw new AssertionError("Suara Tajam must remain available as fifth troop card");
+        if (!(model.getPlayerTroops().get(3) instanceof SuaraTajam)) {
+            throw new AssertionError("Suara Tajam must remain available as fourth troop card");
         }
 
         int turretCardX = turretCard.x + turretCard.width / 2;

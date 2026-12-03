@@ -2,6 +2,7 @@ package com.ecowarrior.view;
 
 import com.ecowarrior.engine.AssetManager;
 import com.ecowarrior.model.GameStateModel;
+import com.ecowarrior.view.render.RenderConfig;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -40,9 +41,33 @@ public class CityBackgroundRenderer {
     private static final double PARALLAX_FOREGROUND = 0.6;
     private static final double PARALLAX_STREET_LEVEL = 0.85;
     
-    // ===== HELPER: Color with alpha (0xRRGGBBAA format) =====
-    private static Color c(int rgba) { return new Color(rgba, true); }
-    private static Color c(int rgb, int a) { return new Color((rgb << 8) | (a & 0xFF), true); }
+    // ===== HELPER: Color with alpha (0xRRGGBBAA format -> Java ARGB) =====
+    private static Color c(int rgba) {
+        int argb = ((rgba & 0xFF) << 24) | ((rgba >>> 8) & 0xFFFFFF);
+        return new Color(argb, true);
+    }
+    private static Color c(int rgb, int a) {
+        int argb = ((a & 0xFF) << 24) | (rgb & 0xFFFFFF);
+        return new Color(argb, true);
+    }
+
+    private double roadCameraY(int camY) {
+        return Math.min(RenderConfig.CAM_Y_MAX, camY + GameStateModel.VIEWPORT_HEIGHT);
+    }
+
+    private double focalScale(double worldY, double roadCamY) {
+        double z = roadCamY - worldY;
+        if (z < RenderConfig.Z_NEAR) return -1.0;
+        return RenderConfig.FOCAL / (RenderConfig.FOCAL + z);
+    }
+
+    private double focalScreenX(double worldX, double scale) {
+        return RenderConfig.CAM_X + (worldX - RenderConfig.CAM_X) * scale;
+    }
+
+    private double focalScreenY(double scale) {
+        return RenderConfig.HORIZON_Y + RenderConfig.GROUND_PX * scale;
+    }
     
     // ===== CONFIGURATION =====
     private final AssetManager assetManager;
@@ -129,13 +154,16 @@ public class CityBackgroundRenderer {
         foregroundBuildingsLeft.clear();
         foregroundBuildingsRight.clear();
         String[][] lots = {
-            {"ruko_toko", "warung", "ruko_apotek", "rumah_warga", "balai_kota", "musala", "ruko_toko", "warung", "rumah_warga", "ruko_apotek", "gedung_sidang_besar"},
-            {"rumah_warga", "ruko_apotek", "warung", "ruko_toko", "gedung_sidang_besar", "ruko_toko", "musala", "rumah_warga", "warung", "ruko_apotek", "balai_kota"}
+            {"ruko_toko", "warung", "ruko_apotek", "rumah_warga", "musala", "ruko_toko", "warung", "rumah_warga", "ruko_apotek"},
+            {"rumah_warga", "ruko_apotek", "warung", "ruko_toko", "musala", "ruko_toko", "rumah_warga", "warung", "ruko_apotek"}
         };
-        for (int row = 0; row < 11; row++) {
-            int stagger = random.nextInt(86);
-            addBuildingLot(midBuildingsLeft, lots[0][row], true, -105 + random.nextInt(24), 70 + row * 215 + stagger);
-            addBuildingLot(midBuildingsRight, lots[1][row], false, 708 + random.nextInt(50), 145 + row * 205 + random.nextInt(92));
+        // Avenue buildings start at y=50 (strictly in front of Palace at y=0)
+        for (int row = 0; row < 19; row++) {
+            int stagger = random.nextInt(14);
+            int yL = 50 + row * 124 + stagger;
+            int yR = 70 + row * 124 + random.nextInt(14);
+            addBuildingLot(midBuildingsLeft, lots[0][row % lots[0].length], true, 0, yL, 0);
+            addBuildingLot(midBuildingsRight, lots[1][row % lots[1].length], false, 0, yR, 0);
         }
     }
 
@@ -144,18 +172,30 @@ public class CityBackgroundRenderer {
         foregroundBuildingsRight.clear();
     }
 
-    private void addBuildingLot(List<Building> destination, String type, boolean leftSide, int x, int y) {
+    private void addBuildingLot(List<Building> destination, String type, boolean leftSide, int x, int y, int rowLayer) {
         Building building = new Building();
-        building.assetKey = type + (leftSide ? "_kanan" : "_kiri");
-        BufferedImage image = assetManager.getImage(building.assetKey);
+        BufferedImage image;
+        building.assetKey = type + (rowLayer > 0 ? "_depan" : (leftSide ? "_kanan" : "_kiri"));
+        image = assetManager.getImage(building.assetKey);
         if (image == null) {
             building.assetKey = type + "_depan";
             image = assetManager.getImage(building.assetKey);
         }
         if (image == null) return;
-        building.width = image.getWidth();
-        building.height = image.getHeight();
-        building.x = x;
+        double archScale = switch (type) {
+            case "ruko_toko", "ruko_apotek", "musala" -> 2.45;
+            default -> 2.35;
+        };
+        building.width = (int) Math.round(image.getWidth() * archScale);
+        building.height = (int) Math.round(image.getHeight() * archScale);
+        if (rowLayer == 2) {
+            building.x = leftSide ? (-380 - building.width / 2) : (1180 - building.width / 2);
+        } else if (rowLayer == 1) {
+            building.x = leftSide ? (35 - building.width) : 765;
+        } else {
+            // Lock inner edge flush at sidewalk (148 / 652) so taller buildings never block the road
+            building.x = leftSide ? (148 - building.width) : 652;
+        }
         building.y = y;
         building.parallax = PARALLAX_FOREGROUND;
         building.type = BuildingType.FOREGROUND_COMMERCIAL;
@@ -176,7 +216,6 @@ public class CityBackgroundRenderer {
             String rightProp = (row % 4 == 0) ? "pohon_kelapa" : (row % 4 == 1) ? "lampu_jalan" : "pohon_pisang";
             addStreetSprite(leftX, y + stagger, row % 2 == 0 ? "world_environment_04" : leftProp);
             addStreetSprite(rightX, y + stagger / 2, row % 2 == 1 ? "world_environment_05" : rightProp);
-            if (row % 5 == 2) addStreetSprite(leftX + 24, y + 76 + stagger, "baliho_reformasi");
             if (gameStateModel.getCurrentLevel() >= 2 && row % 4 == 1) {
                 addStreetSprite(188 + random.nextInt(22), y + stagger, "karung_pasir");
                 addStreetSprite(590 + random.nextInt(22), y + stagger / 2, "karung_pasir");
@@ -293,59 +332,80 @@ public class CityBackgroundRenderer {
     // MAIN RENDER METHOD
     // =========================================================================
     
+    private int horizonBaseline(int camY) {
+        double roadCamY = roadCameraY(camY);
+        double gateScale = focalScale(0.0, roadCamY);
+        if (gateScale <= 0.0) gateScale = 0.22;
+        return (int) Math.round(Math.max(RenderConfig.HORIZON_Y + 4, focalScreenY(gateScale)));
+    }
+
     private void renderGroundPlane(Graphics2D g2, int camY) {
-        int start = Math.max(0, camY);
-        int end = Math.min(WORLD_H, camY + (int)WorldProjection.VISIBLE_WORLD_DEPTH);
-        if (end <= start) return;
-
-        Graphics2D ground = (Graphics2D)g2.create();
-        ground.setPaint(new GradientPaint(0, WorldProjection.HORIZON_Y, new Color(0xAAA79D),
-            0, VIEW_H, new Color(0x777C79)));
-        ground.fillRect(0, WorldProjection.HORIZON_Y, VIEW_W, VIEW_H - WorldProjection.HORIZON_Y);
-        ground.setColor(new Color(0x575C59));
-        ground.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.045f));
-
-        for (double worldY = start; worldY <= end; worldY += 180) {
-            int screenY = (int)Math.round(WorldProjection.projectY(worldY, camY));
-            double center = WorldProjection.roadCenterAt(worldY, camY);
-            double shoulder = WorldProjection.roadWidthAt(worldY, camY) / 2.0
-                + 28 * WorldProjection.scaleAt(worldY, camY);
-            ground.drawLine(0, screenY, (int)Math.floor(center - shoulder), screenY);
-            ground.drawLine((int)Math.ceil(center + shoulder), screenY, VIEW_W, screenY);
-        }
-
-        ground.setColor(new Color(0x666A65));
-        ground.setStroke(new BasicStroke(1f));
-        for (double worldX = -400; worldX <= WORLD_W + 400; worldX += 240) {
-            for (int segment = 0; segment < 16; segment++) {
-                double y0 = start + (end - start) * segment / 16.0;
-                double y1 = start + (end - start) * (segment + 1) / 16.0;
-                int x0 = (int)Math.round(WorldProjection.projectX(worldX, y0, camY));
-                int x1 = (int)Math.round(WorldProjection.projectX(worldX, y1, camY));
-                int sy0 = (int)Math.round(WorldProjection.projectY(y0, camY));
-                int sy1 = (int)Math.round(WorldProjection.projectY(y1, camY));
-                ground.drawLine(x0, sy0, x1, sy1);
-            }
-        }
+        int baseline = horizonBaseline(camY);
+        Graphics2D ground = (Graphics2D) g2.create();
+        // Start ground strictly at baseline so sky, clouds, and skyline are never clipped by a grey wall
+        ground.setPaint(new GradientPaint(
+            0, baseline, new Color(0x5B, 0x67, 0x61),
+            0, VIEW_H, new Color(0x3A, 0x45, 0x3D)
+        ));
+        ground.fillRect(0, baseline, VIEW_W, VIEW_H - baseline);
         ground.dispose();
     }
 
     private void renderDistantBackdrop(Graphics2D g2, int camY) {
-        double horizon = WorldProjection.projectY(0, camY);
-        int[] buildings = {3, 2, 4, 1, 5, 3, 2, 4, 1, 3};
-        double[] offsets = {-330, 330, -245, 245, -160, 160, -410, 410, -90, 90};
-        for (int i = 0; i < buildings.length; i++) {
-            String key = "world_building_0" + buildings[i];
-            BufferedImage source = assetManager.getImage(key);
-            if (source == null) continue;
-            double worldY = Math.min(GameStateModel.WORLD_HEIGHT, camY + 90 + i * 34);
-            double scale = WorldProjection.scaleAt(worldY, camY) * 0.72;
-            int width = Math.max(1, (int)Math.round(source.getWidth() * scale));
-            int height = Math.max(1, (int)Math.round(source.getHeight() * scale));
-            double screenY = WorldProjection.projectY(worldY, camY);
-            double screenX = WorldProjection.projectX(GameStateModel.WORLD_WIDTH / 2.0 + offsets[i], worldY, camY);
-            if (screenY < WorldProjection.HORIZON_Y - 20 || screenY > VIEW_H) continue;
-            g2.drawImage(source, (int)screenX - width / 2, (int)screenY - height, width, height, null);
+        double roadCamY = roadCameraY(camY);
+        double gateScale = focalScale(0.0, roadCamY);
+        if (gateScale <= 0.0) gateScale = 0.22;
+        int baseline = horizonBaseline(camY);
+
+        // Layered pixel-art urban skyline silhouettes sitting on the horizon
+        int[][] skylineLeft = {
+            {10, 48, 62}, {54, 42, 86}, {92, 56, 54}, {144, 38, 72}, {178, 44, 46}, {218, 34, 58}
+        };
+        int[][] skylineRight = {
+            {548, 36, 58}, {580, 46, 46}, {622, 40, 74}, {658, 54, 56}, {708, 44, 88}, {748, 52, 64}
+        };
+        g2.setColor(new Color(0x4A, 0x58, 0x6E, 185));
+        for (int[] b : skylineLeft) {
+            g2.fillRect(b[0], baseline - b[2] - 20, b[1], b[2] + 22);
+        }
+        for (int[] b : skylineRight) {
+            g2.fillRect(b[0], baseline - b[2] - 20, b[1], b[2] + 22);
+        }
+
+        // Grounded horizon parkway strip locked to Palace baseline
+        g2.setColor(new Color(0x36, 0x4B, 0x3D));
+        g2.fillRect(0, baseline - 14, VIEW_W, 18);
+        g2.setColor(new Color(0x4A, 0x56, 0x52));
+        g2.fillRect(0, baseline, VIEW_W, 4);
+
+        // Mid-horizon Indonesian city buildings (no flags, no slogans) locked to Palace baseline
+        String[] flankKeys = {
+            "ruko_toko_depan", "ruko_apotek_depan", "rumah_warga_depan", "musala_depan",
+            "rumah_warga_depan", "ruko_toko_depan", "ruko_apotek_depan", "ruko_toko_depan"
+        };
+        int[] flankX = {36, 118, 196, 268, 532, 604, 682, 764};
+        double flankZoom = 0.95 + gateScale * 0.75;
+        for (int i = 0; i < flankKeys.length; i++) {
+            BufferedImage img = assetManager.getImage(flankKeys[i]);
+            if (img == null) continue;
+            int bw = (int) Math.round(img.getWidth() * flankZoom);
+            int bh = (int) Math.round(img.getHeight() * flankZoom);
+            g2.drawImage(img, flankX[i] - bw / 2, baseline - bh, bw, bh, null);
+        }
+
+        // Lush city parkway foliage & trees filling the outer left/right plaza triangles naturally
+        String[] parkKeys = {"world_environment_04", "world_environment_05", "pohon_rindang", "world_environment_04", "world_environment_05", "pohon_rindang"};
+        int[] parkX = {28, 86, 134, 666, 714, 772};
+        int[] parkYOff = {76, 84, 70, 70, 84, 76};
+        for (int i = 0; i < parkKeys.length; i++) {
+            BufferedImage tree = assetManager.getImage(parkKeys[i]);
+            if (tree == null) continue;
+            int tw = (int) Math.round(tree.getWidth() * 0.68);
+            int th = (int) Math.round(tree.getHeight() * 0.68);
+            int ty = baseline + parkYOff[i];
+            g2.setColor(new Color(0, 0, 0, 48));
+            g2.fillOval(parkX[i] - tw / 3, ty - 4, tw * 2 / 3, 8);
+            g2.drawImage(tree, parkX[i] - tw / 2, ty - th, tw, th, null);
         }
     }
 
@@ -366,13 +426,16 @@ public class CityBackgroundRenderer {
         renderLayer(g2, camY, farMountains, PARALLAX_FAR_MOUNTAINS);
         renderLayer(g2, camY, distantSkyline, PARALLAX_DISTANT_SKYLINE);
         renderAtmosphericHaze(g2, camY);
-        renderLayer(g2, camY, midBuildingsLeft, PARALLAX_MID_BUILDINGS);
-        renderLayer(g2, camY, midBuildingsRight, PARALLAX_MID_BUILDINGS);
-        renderLayer(g2, camY, foregroundBuildingsLeft, PARALLAX_FOREGROUND);
-        renderLayer(g2, camY, foregroundBuildingsRight, PARALLAX_FOREGROUND);
         renderSmokePuffs(g2, camY);
         renderHeatShimmers(g2, camY);
         renderFogSmoke(g2, camY);
+    }
+
+    public void renderAvenue(Graphics2D g2, int camY) {
+        renderLayer(g2, camY, foregroundBuildingsLeft, PARALLAX_FOREGROUND);
+        renderLayer(g2, camY, foregroundBuildingsRight, PARALLAX_FOREGROUND);
+        renderLayer(g2, camY, midBuildingsLeft, PARALLAX_MID_BUILDINGS);
+        renderLayer(g2, camY, midBuildingsRight, PARALLAX_MID_BUILDINGS);
     }
     
     public void renderForeground(Graphics2D g2, int camY, float deltaTime) {
@@ -383,17 +446,29 @@ public class CityBackgroundRenderer {
     }
 
     private void renderLayer(Graphics2D g2, int camY, List<Building> buildings, double parallax) {
-        for (Building b : buildings) {
+        if (buildings.isEmpty()) return;
+        double roadCamY = roadCameraY(camY);
+        List<Building> sorted = new ArrayList<>(buildings);
+        sorted.sort((a, b) -> Float.compare(a.y + a.height, b.y + b.height));
+        for (Building b : sorted) {
             double worldFootY = b.y + b.height;
-            if (worldFootY < camY - 30 || b.y > camY + WorldProjection.VISIBLE_WORLD_DEPTH + 80) continue;
-            double x = WorldProjection.projectX(b.x + b.width / 2.0, worldFootY, camY);
-            double footY = WorldProjection.projectY(worldFootY, camY);
-            double scale = WorldProjection.scaleAt(worldFootY, camY);
-            int width = Math.max(1, (int)Math.round(b.width * scale));
-            int height = Math.max(1, (int)Math.round(b.height * scale));
-            int screenX = (int)Math.round(x - width / 2.0);
-            int screenY = (int)Math.round(footY - height);
-            if (screenY + height < WorldProjection.HORIZON_Y - 90 || screenY > VIEW_H + 50) continue;
+            double scale = focalScale(worldFootY, roadCamY);
+            if (scale <= 0.04 || scale > 1.65) continue;
+            double screenXCenter = focalScreenX(b.x + b.width / 2.0, scale);
+            double footY = focalScreenY(scale);
+            if (footY < RenderConfig.HORIZON_Y + 6 || footY > VIEW_H + 140) continue;
+
+            // Boost building scale slightly so pixel-art storefronts frame the avenue nicely
+            double visualScale = scale * 1.15;
+            int width = Math.max(1, (int) Math.round(b.width * visualScale));
+            int height = Math.max(1, (int) Math.round(b.height * visualScale));
+            int screenX = (int) Math.round(screenXCenter - width / 2.0);
+            int screenY = (int) Math.round(footY - height);
+
+            // Grounded contact shadow beneath building
+            g2.setColor(new Color(0, 0, 0, 52));
+            g2.fillRect(screenX + 2, (int) Math.round(footY) - 2, Math.max(2, width - 4), Math.max(2, (int) Math.round(5 * scale)));
+
             renderBuilding(g2, b, screenX, screenY, width, height);
         }
     }
@@ -872,15 +947,24 @@ public class CityBackgroundRenderer {
     }
     
     private void renderStreetElements(Graphics2D g2, int camY) {
-        for (StreetElement e : streetElements) {
-            double screenY = WorldProjection.projectY(e.y, camY);
-            if (screenY < WorldProjection.HORIZON_Y - 35 || screenY > VIEW_H + 40) continue;
-            double scale = WorldProjection.scaleAt(e.y, camY);
-            double screenX = WorldProjection.projectX(e.x, e.y, camY);
-            int width = Math.max(1, (int)Math.round(48 * scale));
-            int height = Math.max(1, (int)Math.round(68 * scale));
+        double roadCamY = roadCameraY(camY);
+        List<StreetElement> sorted = new ArrayList<>(streetElements);
+        sorted.sort((a, b) -> Float.compare(a.y, b.y));
+        for (StreetElement e : sorted) {
+            double scale = focalScale(e.y, roadCamY);
+            if (scale <= 0.06 || scale > 1.55) continue;
+            double screenY = focalScreenY(scale);
+            if (screenY < RenderConfig.HORIZON_Y + 6 || screenY > VIEW_H + 80) continue;
+            double screenX = focalScreenX(e.x, scale);
+            int width = Math.max(1, (int) Math.round(62 * scale));
+            int height = Math.max(1, (int) Math.round(86 * scale));
             BufferedImage sprite = assetManager.getImage(e.assetKey);
-            if (sprite != null) g2.drawImage(sprite, (int)screenX - width / 2, (int)screenY - height, width, height, null);
+            if (sprite != null) {
+                g2.setColor(new Color(0, 0, 0, 58));
+                g2.fillOval((int) Math.round(screenX - width * 0.35), (int) Math.round(screenY - 3 * scale),
+                    Math.max(4, (int) Math.round(width * 0.7)), Math.max(2, (int) Math.round(6 * scale)));
+                g2.drawImage(sprite, (int) screenX - width / 2, (int) screenY - height, width, height, null);
+            }
         }
     }
     

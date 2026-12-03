@@ -1,5 +1,6 @@
 # Generated build output
 /build/
+*.class
 
 # Mutable local SQLite state
 *.db
@@ -10,5 +11,3 @@
 # Local runtime logs
 *.log
 
-# Agent scratch/state
-.superpowers/

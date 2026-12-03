@@ -77,12 +77,12 @@ public class MainMenuView extends JPanel {
     private static final Color COLOR_TEXT_CREAM = new Color(0xF0, 0xEA, 0xDB);
     private static final Color COLOR_BORDER = new Color(0x3B, 0x45, 0x56);
 
-    private final Font titleFont = new Font("Georgia", Font.BOLD, 28);
-    private final Font subtitleFont = new Font("Segoe UI", Font.BOLD, 12);
-    private final Font sectionFont = new Font("Georgia", Font.BOLD, 13);
-    private final Font regularFont = new Font("Segoe UI", Font.PLAIN, 13);
-    private final Font boldFont = new Font("Segoe UI", Font.BOLD, 13);
-    private final Font smFont = new Font("Segoe UI", Font.BOLD, 11);
+    private final Font titleFont = new Font(Font.SANS_SERIF, Font.BOLD, 28);
+    private final Font subtitleFont = new Font(Font.MONOSPACED, Font.BOLD, 11);
+    private final Font sectionFont = new Font(Font.SANS_SERIF, Font.BOLD, 13);
+    private final Font regularFont = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+    private final Font boldFont = new Font(Font.SANS_SERIF, Font.BOLD, 13);
+    private final Font smFont = new Font(Font.MONOSPACED, Font.BOLD, 11);
 
     private ImageIcon iconBadge1;
     private ImageIcon iconBadge2;
@@ -238,7 +238,7 @@ public class MainMenuView extends JPanel {
      */
     private void initComponents() {
         // ========== 1. KIRI: Leaderboard tachievement (X: 25, Y: 142, W: 475, H: 535) ==========
-        String[] columns = {"Rank", "Pejuang", "Poin 🏆", "Lawan ⚔️", "Kabut 💨", "Level 🗝️"};
+        String[] columns = {"Rank", "Username", "Achievement", "Destroyer", "Fire", "Level"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int col) { return false; }
@@ -620,7 +620,8 @@ public class MainMenuView extends JPanel {
         super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g;
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
         int w = getWidth();
         int h = getHeight();
@@ -672,12 +673,12 @@ public class MainMenuView extends JPanel {
             g2.drawImage(crown, (w - 110) / 2, bannerY - 12, 110, 36, null);
         }
 
-        // TEKS JUDUL UTAMA — WARRIOR KONOHA Tepat di Tengah Papan Kayu Banner
+        // TEKS JUDUL UTAMA — ECO WARRIOR Tepat di Tengah Papan Kayu Banner
         g2.setFont(titleFont);
-        String titleText = "WARRIOR KONOHA";
+        String titleText = "ECO WARRIOR";
         int strW = g2.getFontMetrics().stringWidth(titleText);
         int titleX = (w - strW) / 2;
-        int titleY = bannerY + 76;
+        int titleY = bannerY + 68;
 
         // Drop shadow 4 arah pekat agar huruf tegak kokoh di atas latar kayu
         g2.setColor(Color.BLACK);
@@ -690,6 +691,14 @@ public class MainMenuView extends JPanel {
         // Teks Emas Bersinar Terang
         g2.setColor(COLOR_GOLD_BRIGHT);
         g2.drawString(titleText, titleX, titleY);
+
+        g2.setFont(subtitleFont);
+        String subTitle = "AKSI ASPIRASI KONOHA";
+        int subW = g2.getFontMetrics().stringWidth(subTitle);
+        g2.setColor(Color.BLACK);
+        g2.drawString(subTitle, (w - subW) / 2 + 1, titleY + 19);
+        g2.setColor(COLOR_GOLD_PALE);
+        g2.drawString(subTitle, (w - subW) / 2, titleY + 18);
 
         // Flourish Ukiran Emas di Bawah Judul (orn_flourish_gold.png)
         BufferedImage flourish = assetManager.getImage("orn_flourish_gold");
