@@ -56,6 +56,34 @@ public class GamePlayView extends JPanel {
     private boolean mousePressed;
     private boolean isDraggingTroop;
     private boolean debugOverlayEnabled;
+    private BufferedImage cachedVignette;
+    private int cachedVignetteW = -1;
+    private int cachedVignetteH = -1;
+
+    // Juicy Visual Feedback (View-only ephemeral effects)
+    private static final class FloatingText {
+        final double worldX, worldY;
+        final String text;
+        final Color color;
+        final long startTime;
+        FloatingText(double worldX, double worldY, String text, Color color) {
+            this.worldX = worldX; this.worldY = worldY; this.text = text; this.color = color;
+            this.startTime = System.currentTimeMillis();
+        }
+    }
+    private static final class DeployRipple {
+        final double worldX, worldY;
+        final long startTime;
+        DeployRipple(double worldX, double worldY) {
+            this.worldX = worldX; this.worldY = worldY;
+            this.startTime = System.currentTimeMillis();
+        }
+    }
+    private final List<FloatingText> floatingTexts = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<DeployRipple> deployRipples = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private int lastDestroyerCount = 0;
+    private int lastFireCount = 0;
+    private int lastTroopCount = 0;
 
     // Command Marker State
     private Point commandTarget = null;
@@ -70,6 +98,13 @@ public class GamePlayView extends JPanel {
     private static final double PLACEMENT_ROAD_INSET = 32.0;
     private static final String[] CARD_NAMES = {
         "Barisan Muda", "Pengendara", "B. Kampus", "Suara Tajam", "Pos Suara"
+    };
+    private static final String[] CARD_ROLES = {
+        "Garda Depan · Dorong Kuat",
+        "Motor Cepat · Terobos Barisan",
+        "Formasi Rapi · Tahan Lama",
+        "Orasi Keras · Buff Pasukan",
+        "Pos Suara · Perlambat Lawan"
     };
     private static final String[] CARD_KEYS = {"[1]", "[2]", "[3]", "[4]", "[T]"};
     private static final int[] CARD_COSTS = {10, 25, 50, 90, 140};
@@ -507,12 +542,17 @@ public class GamePlayView extends JPanel {
         renderProjectiles(g2, camY);
         renderHazards(g2, camY);
 
-        // ===== 4. COMMAND MARKER =====
+        // ===== 4. COMMAND MARKER & JUICY FEEDBACK =====
         renderCommandMarker(g2);
+        renderHoverTargetRing(g2, camY);
+        renderJuiceEffects(g2, camY);
 
         // ===== 5. DROP ZONE & GHOST PREVIEW =====
         renderDropZones(g2);
         renderGhostPreview(g2, camY);
+
+        // ===== 5B. HD-2D ATMOSPHERIC LIGHTING (Vignette, Sunbeams, Dust Motes) =====
+        renderAtmosphericLighting(g2);
 
         // ===== 6. TOP HUD =====
         renderTopHUD(g2);
@@ -1239,6 +1279,147 @@ public class GamePlayView extends JPanel {
 
     // renderDistantHorizon() removed - now handled by CityBackgroundRenderer
 
+    private void renderHoverTargetRing(Graphics2D g2, int camY) {
+        if (selectedTroopIndex >= 0 || mouseY < RenderConfig.HORIZON_Y || mouseY >= DECK_Y) return;
+        double roadCamY = roadCameraY(camY);
+        HazardFog hoverFog = findFogAtScreen(mouseX, mouseY, camY);
+        if (hoverFog != null) {
+            int[] b = projectFocalBounds(hoverFog.getX(), hoverFog.getY(), hoverFog.getWidth(), hoverFog.getHeight(), roadCamY);
+            g2.setColor(new Color(79, 209, 197, 210));
+            g2.setStroke(STROKE_2);
+            g2.drawOval(b[0] - 4, b[1] - 4, b[2] + 8, b[3] + 8);
+            return;
+        }
+        for (Enemy enemy : gameStateModel.getEnemies()) {
+            if (!enemy.isActive() || isEnemyConcealedByFog(enemy)) continue;
+            int[] b = projectFocalBounds(enemy.getX(), enemy.getY(), enemy.getWidth(), enemy.getHeight(), roadCamY);
+            if (mouseX >= b[0] - 6 && mouseX <= b[0] + b[2] + 6 && mouseY >= b[1] - 6 && mouseY <= b[1] + b[3] + 6) {
+                g2.setColor(new Color(245, 101, 101, 210));
+                g2.setStroke(STROKE_2);
+                g2.drawOval(b[0] - 4, b[1] + b[3] - Math.max(4, b[3] / 4), b[2] + 8, Math.max(8, b[3] / 3));
+                break;
+            }
+        }
+    }
+
+    private void renderJuiceEffects(Graphics2D g2, int camY) {
+        long now = System.currentTimeMillis();
+        double roadCamY = roadCameraY(camY);
+
+        // Detect model milestones for floating combat text & deploy ripples
+        int curDestroyer = gameStateModel.getPlayerDestroyerCount();
+        if (curDestroyer > lastDestroyerCount) {
+            double fx = 400, fy = Math.max(180, camY + 260);
+            floatingTexts.add(new FloatingText(fx, fy, "LAWAN MUNDUR! +POIN", COLOR_GOLD_TEXT));
+        }
+        lastDestroyerCount = curDestroyer;
+
+        int curFire = gameStateModel.getPlayerFireCount();
+        if (curFire > lastFireCount) {
+            double fx = 400, fy = Math.max(180, camY + 240);
+            floatingTexts.add(new FloatingText(fx, fy, "KABUT PADAM! +10", COLOR_COST_AFFORD_TXT));
+        }
+        lastFireCount = curFire;
+
+        List<Troop> troops = gameStateModel.getPlayerTroops();
+        if (troops.size() > lastTroopCount && !troops.isEmpty()) {
+            Troop newest = troops.get(troops.size() - 1);
+            deployRipples.add(new DeployRipple(newest.getX() + newest.getWidth() / 2.0, newest.getY() + newest.getHeight()));
+        }
+        lastTroopCount = troops.size();
+
+        // Render expanding deploy ripples
+        for (DeployRipple r : deployRipples) {
+            long age = now - r.startTime;
+            if (age > 650) { deployRipples.remove(r); continue; }
+            double scale = projectFocalScale(r.worldY, roadCamY);
+            if (scale <= 0.05) continue;
+            int sx = (int) Math.round(projectFocalX(r.worldX, scale));
+            int sy = (int) Math.round(projectFocalY(scale));
+            float p = age / 650f;
+            int rw = (int) Math.round((24 + 54 * p) * scale);
+            int rh = Math.max(4, rw / 3);
+            int alpha = Math.max(0, Math.min(220, (int) ((1.0f - p) * 220)));
+            g2.setColor(new Color(74, 222, 128, alpha));
+            g2.setStroke(STROKE_2);
+            g2.drawOval(sx - rw / 2, sy - rh / 2, rw, rh);
+        }
+
+        // Render rising floating combat text
+        g2.setFont(FONT_HUD_SM);
+        for (FloatingText ft : floatingTexts) {
+            long age = now - ft.startTime;
+            if (age > 1100) { floatingTexts.remove(ft); continue; }
+            double scale = projectFocalScale(ft.worldY, roadCamY);
+            if (scale <= 0.05) scale = 0.5;
+            int sx = (int) Math.round(projectFocalX(ft.worldX, scale));
+            int sy = (int) Math.round(projectFocalY(scale)) - (int) (age * 0.038);
+            int alpha = Math.max(0, Math.min(255, (int) ((1.0 - age / 1100.0) * 255)));
+            int tw = g2.getFontMetrics().stringWidth(ft.text);
+            g2.setColor(new Color(0, 0, 0, alpha));
+            g2.drawString(ft.text, sx - tw / 2 + 1, sy + 1);
+            g2.setColor(new Color(ft.color.getRed(), ft.color.getGreen(), ft.color.getBlue(), alpha));
+            g2.drawString(ft.text, sx - tw / 2, sy);
+        }
+    }
+
+    private void renderAtmosphericLighting(Graphics2D g2) {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+
+        // 1. Lazy-cached radial vignette (zero per-frame allocation)
+        if (cachedVignette == null || cachedVignetteW != w || cachedVignetteH != h) {
+            cachedVignetteW = w;
+            cachedVignetteH = h;
+            cachedVignette = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D vg = cachedVignette.createGraphics();
+            float cx = w * 0.5f;
+            float cy = h * 0.46f;
+            float radius = (float) Math.hypot(cx, cy);
+            RadialGradientPaint rgp = new RadialGradientPaint(
+                cx, cy, radius,
+                new float[]{0.0f, 0.58f, 0.85f, 1.0f},
+                new Color[]{
+                    new Color(0, 0, 0, 0),
+                    new Color(10, 14, 24, 0),
+                    new Color(10, 14, 24, 48),
+                    new Color(8, 10, 18, 96)
+                }
+            );
+            vg.setPaint(rgp);
+            vg.fillRect(0, 0, w, h);
+            vg.dispose();
+        }
+        g2.drawImage(cachedVignette, 0, 0, null);
+
+        // 2. Subtle warm diagonal sunbeams from top-right sun
+        int sunX = w - 80;
+        int sunY = 72;
+        Graphics2D lg = (Graphics2D) g2.create();
+        lg.setColor(new Color(255, 232, 160, 14));
+        int[][] rays = {
+            {sunX - 18, sunY + 12, sunX - 280, 320, sunX - 210, 320, sunX + 10, sunY + 26},
+            {sunX - 30, sunY + 4, sunX - 420, 290, sunX - 365, 290, sunX - 10, sunY + 18},
+            {sunX + 6, sunY + 20, sunX - 135, 340, sunX - 80, 340, sunX + 26, sunY + 26}
+        };
+        for (int[] r : rays) {
+            lg.fillPolygon(new int[]{r[0], r[2], r[4], r[6]}, new int[]{r[1], r[3], r[5], r[7]}, 4);
+        }
+
+        // 3. Ambient floating dust motes catching sunlight
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 16; i++) {
+            double t = now * 0.018 + i * 73.0;
+            int mx = (int) ((i * 97 + t * (0.4 + (i % 3) * 0.2)) % w);
+            int my = 95 + (int) ((i * 53 + Math.sin(t * 0.03) * 18 + t * 0.15) % (DECK_Y - 120));
+            int alpha = 35 + (int) (35 * (0.5 + 0.5 * Math.sin(now * 0.003 + i)));
+            lg.setColor(new Color(255, 240, 185, alpha));
+            lg.fillRect(mx, my, (i % 3 == 0) ? 3 : 2, (i % 3 == 0) ? 3 : 2);
+        }
+        lg.dispose();
+    }
+
     /** Tactical Road Gauge (Minimap Vertikal) */
     private void renderTacticalRoadGauge(Graphics2D g2, int camY) {
         int gx = CAMERA_GAUGE_X;
@@ -1445,11 +1626,13 @@ public class GamePlayView extends JPanel {
         g2.drawString("Pilih unit [1-4] / [T] Pos Suara · Klik di mana saja di jalan untuk turunkan · Tahan klik pada kabut · [P] Jeda", 42, DECK_Y + 18);
 
         boolean jammerActive = presenter != null && presenter.isJammerActive();
+        int hoveredCard = getCardIndexAt(mouseX, mouseY);
         for (int i = 0; i < CARD_COUNT; i++) {
             Rectangle card = getCardBounds(i);
             int cx = card.x;
-            int cardY = card.y;
             boolean isSelected = (selectedTroopIndex == i);
+            boolean isHovered = (hoveredCard == i);
+            int cardY = card.y - (isHovered && !isSelected ? 4 : 0);
             int cost = (i < TROOP_CARD_COUNT && jammerActive) ? (int)Math.round(CARD_COSTS[i] * 1.2) : CARD_COSTS[i];
             boolean canAfford = gameStateModel.getSolidarityPoints() >= cost && !(i == TURRET_CARD_INDEX && jammerActive);
 
@@ -1458,6 +1641,12 @@ public class GamePlayView extends JPanel {
                 g2.fillRoundRect(cx, cardY, CARD_W, CARD_H, 10, 10);
                 g2.setColor(COLOR_GOLD_TEXT);
                 g2.setStroke(STROKE_2_5);
+                g2.drawRoundRect(cx, cardY, CARD_W, CARD_H, 10, 10);
+            } else if (isHovered) {
+                g2.setColor(canAfford ? new Color(0x28, 0x31, 0x42) : COLOR_CARD_UNAFFORD_BG);
+                g2.fillRoundRect(cx, cardY, CARD_W, CARD_H, 10, 10);
+                g2.setColor(canAfford ? COLOR_GOLD_BORDER : COLOR_CARD_UNAFFORD_BORDER);
+                g2.setStroke(STROKE_2);
                 g2.drawRoundRect(cx, cardY, CARD_W, CARD_H, 10, 10);
             } else {
                 g2.setColor(canAfford ? COLOR_CARD_AFFORD_BG : COLOR_CARD_UNAFFORD_BG);
@@ -1498,20 +1687,41 @@ public class GamePlayView extends JPanel {
             int cw = g2.getFontMetrics().stringWidth(costStr);
             g2.drawString(costStr, cx + (CARD_W - cw) / 2, cardY + 93);
         }
+
+        if (hoveredCard >= 0 && hoveredCard < CARD_ROLES.length) {
+            Rectangle hCard = getCardBounds(hoveredCard);
+            String tip = CARD_NAMES[hoveredCard] + " · " + CARD_ROLES[hoveredCard];
+            g2.setFont(FONT_HUD_9);
+            int tipW = g2.getFontMetrics().stringWidth(tip) + 16;
+            int tipX = Math.max(24, Math.min(w - tipW - 24, hCard.x + (hCard.width - tipW) / 2));
+            int tipY = DECK_Y - 24;
+            g2.setColor(new Color(14, 17, 24, 235));
+            g2.fillRoundRect(tipX, tipY, tipW, 20, 7, 7);
+            g2.setColor(COLOR_GOLD_BORDER);
+            g2.setStroke(STROKE_1);
+            g2.drawRoundRect(tipX, tipY, tipW, 20, 7, 7);
+            g2.setColor(COLOR_CREAM_TEXT);
+            g2.drawString(tip, tipX + 8, tipY + 14);
+        }
     }
 
     private void renderWNKJammerIndicator(Graphics2D g2) {
         if (gameStateModel.getCurrentLevel() != 3 || presenter == null || !presenter.isJammerActive()) return;
-        int x = 642;
-        int y = 56;
-        g2.setColor(new Color(112, 36, 42, 235));
-        g2.fillRoundRect(x, y, 110, 22, 8, 8);
-        g2.setColor(new Color(255, 155, 145));
+        int pulse = 65 + (int) (55 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() * 0.01)));
+        g2.setColor(new Color(220, 38, 38, pulse));
+        g2.setStroke(STROKE_3);
+        g2.drawRect(2, 2, getWidth() - 4, getHeight() - 4);
+
+        int x = 592;
+        int y = 54;
+        g2.setColor(new Color(112, 24, 30, 238));
+        g2.fillRoundRect(x, y, 144, 22, 8, 8);
+        g2.setColor(new Color(255, 130, 120));
         g2.setStroke(STROKE_1);
-        g2.drawRoundRect(x, y, 110, 22, 8, 8);
+        g2.drawRoundRect(x, y, 144, 22, 8, 8);
         g2.setFont(FONT_HUD_9);
         g2.setColor(Color.WHITE);
-        g2.drawString("JAMMER AKTIF", x + 11, y + 15);
+        g2.drawString("JAMMER AKTIF · +20%", x + 10, y + 15);
     }
 
     private void renderPauseOverlay(Graphics2D g2) {

@@ -77,12 +77,12 @@ public class NegotiationModalView extends JDialog {
         headerPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
 
         JLabel titleLabel = new JLabel("TUNTUT SIDANG RAKYAT", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Georgia", Font.BOLD, 28));
+        titleLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 26));
         titleLabel.setForeground(new Color(0xF0EADB));
 
         JLabel subtitleLabel = new JLabel("Masa Depan di Tangan Delegasi", SwingConstants.CENTER);
-        subtitleLabel.setFont(new Font("Segoe UI", Font.ITALIC, 14));
-        subtitleLabel.setForeground(new Color(0xCFBDA7));
+        subtitleLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, 13));
+        subtitleLabel.setForeground(new Color(0xDDA946));
 
         JPanel titlePanel = new JPanel(new BorderLayout());
         titlePanel.setOpaque(false);

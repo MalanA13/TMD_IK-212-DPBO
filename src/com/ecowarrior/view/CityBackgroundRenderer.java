@@ -653,15 +653,13 @@ public class CityBackgroundRenderer {
     private void updateSkyCycle(float dt) {
         skyTime += dt * 0.001f;
         if (skyTime > 1000f) skyTime = 0f;
-        float progress = gameStateModel.getBreachedPercentage() / 100f;
-        if (progress < 0.25f) currentSkyTheme = 0;
-        else if (progress < 0.5f) currentSkyTheme = 1;
-        else if (progress < 0.75f) currentSkyTheme = 2;
-        else currentSkyTheme = 3;
-        
-        float targetProgress = progress * 4f - currentSkyTheme;
-        skyTransitionProgress += dt * 0.0001f;
-        if (skyTransitionProgress > 1f) skyTransitionProgress = 1f;
+        int lvl = gameStateModel.getCurrentLevel();
+        currentSkyTheme = switch (lvl) {
+            case 2 -> 1; // Level 2: Siang terik kontras tinggi
+            case 3 -> 2; // Level 3 (WNK): Senja dramatis oranye-ungu
+            default -> 0; // Level 1: Pagi-siang urban cerah
+        };
+        skyTransitionProgress = 0.5f;
     }
     
     private void renderSky(Graphics2D g2, int h) {
@@ -682,21 +680,21 @@ public class CityBackgroundRenderer {
     
     private Color[] getSkyTopColors() {
         switch (currentSkyTheme) {
-            case 0: return new Color[]{c(0x4A90D9FF), c(0x5BA3E0FF)};
-            case 1: return new Color[]{c(0x2E86DEFF), c(0x3AA1FFFF)};
-            case 2: return new Color[]{c(0xE87A4AFF), c(0xF39C12FF)};
+            case 0: return new Color[]{c(0x3E84C9FF), c(0x589DE0FF)};
+            case 1: return new Color[]{c(0x246BB2FF), c(0x3580CCFF)};
+            case 2: return new Color[]{c(0x2A254BFF), c(0x3F2F5EFF)};
             case 3: return new Color[]{c(0x1A1A3AFF), c(0x2D2D5AFF)};
-            default: return new Color[]{c(0x4A90D9FF), c(0x5BA3E0FF)};
+            default: return new Color[]{c(0x3E84C9FF), c(0x589DE0FF)};
         }
     }
     
     private Color[] getSkyBottomColors() {
         switch (currentSkyTheme) {
-            case 0: return new Color[]{c(0xFFE8A0FF), c(0xFFD880FF)};
-            case 1: return new Color[]{c(0xA8D0E6FF), c(0x88C0E0FF)};
-            case 2: return new Color[]{c(0xFF8C4AFF), c(0xFF6B35FF)};
+            case 0: return new Color[]{c(0xF5DF9AFF), c(0xE5C87BFF)};
+            case 1: return new Color[]{c(0x9AD0ECFF), c(0x78BCE0FF)};
+            case 2: return new Color[]{c(0xE87042FF), c(0xD45638FF)};
             case 3: return new Color[]{c(0x2D2D5AFF), c(0x1A1A3AFF)};
-            default: return new Color[]{c(0xFFE8A0FF), c(0xFFD880FF)};
+            default: return new Color[]{c(0xF5DF9AFF), c(0xE5C87BFF)};
         }
     }
     

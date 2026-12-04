@@ -34,12 +34,15 @@ public class SettingsDialog extends JDialog {
     private void buildUI() {
         JPanel root = new JPanel();
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
-        root.setBackground(new Color(0x1D2025));
-        root.setBorder(BorderFactory.createEmptyBorder(20, 25, 20, 25));
+        root.setBackground(new Color(0x13, 0x16, 0x1C));
+        root.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(0xDD, 0xA9, 0x46), 2),
+            BorderFactory.createEmptyBorder(18, 24, 18, 24)
+        ));
 
         // Title
-        JLabel title = new JLabel("Pengaturan Audio", SwingConstants.CENTER);
-        title.setFont(new Font("Georgia", Font.BOLD, 22));
+        JLabel title = new JLabel("PENGATURAN AUDIO", SwingConstants.CENTER);
+        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 20));
         title.setForeground(new Color(0xF0EADB));
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
         root.add(title);
@@ -58,10 +61,10 @@ public class SettingsDialog extends JDialog {
         root.add(Box.createVerticalStrut(12));
 
         // Mute
-        muteBox = new JCheckBox("Mute Semua");
-        muteBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        muteBox.setForeground(Color.WHITE);
-        muteBox.setBackground(new Color(0x1D2025));
+        muteBox = new JCheckBox("Mute Semua Audio");
+        muteBox.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+        muteBox.setForeground(new Color(0xF0EADB));
+        muteBox.setBackground(new Color(0x13, 0x16, 0x1C));
         muteBox.setFocusPainted(false);
         muteBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         root.add(muteBox);
