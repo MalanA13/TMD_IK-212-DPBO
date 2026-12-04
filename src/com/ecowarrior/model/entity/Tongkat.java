@@ -13,14 +13,14 @@ import java.awt.image.BufferedImage;
 public class Tongkat extends Enemy {
     public Tongkat(double x, double y) {
         super(x, y, 48, 64, 8, 0, 8);
-        this.maxHealth = 70;
+        this.maxHealth = 28;
         this.health = 70;
         this.patrolSpeed = 35;
         this.chaseSpeed = 50;
         this.detectionRange = 180;
         this.attackRange = 48;
-        this.attackDamage = 8;
-        this.attackCooldown = 1100;
+        this.attackDamage = 4;
+        this.attackCooldown = 950;
         loadSprites();
     }
 

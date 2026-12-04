@@ -27,7 +27,7 @@ public class SuaraTajam extends Troop {
         this.cost = 90;
         this.attackDamage = 12;
         this.damage = 12;
-        this.attackCooldown = 900;
+        this.attackCooldown = 480;
         this.buffRadius          = 110;
         this.speedBuffMultiplier = 1.5;
         this.buffDuration        = 5000;

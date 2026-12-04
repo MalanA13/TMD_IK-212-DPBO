@@ -53,7 +53,7 @@ public class UserLoginDialog extends JDialog {
     private void initComponents(String initialUsername) {
         // 1. Text Field Input Nama
         usernameField = new JTextField(initialUsername != null ? initialUsername : "");
-        usernameField.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        usernameField.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
         usernameField.setBackground(new Color(0x0C, 0x0E, 0x12));
         usernameField.setForeground(new Color(0xFF, 0xEA, 0xA7));
         usernameField.setCaretColor(new Color(0xDD, 0xA9, 0x46));
@@ -75,14 +75,14 @@ public class UserLoginDialog extends JDialog {
 
         // 2. Label Feedback Status
         statusFeedbackLabel = new JLabel("Masukkan nama panggilan atau kode pejuang", SwingConstants.CENTER);
-        statusFeedbackLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        statusFeedbackLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
         statusFeedbackLabel.setForeground(new Color(0x94, 0xA3, 0xB8));
         statusFeedbackLabel.setBounds(40, 180, 400, 24);
         add(statusFeedbackLabel);
 
         // 3. Tombol DONE / MASUK
-        doneButton = new JButton("⚔️ MASUK KE PERJUANGAN (DONE)");
-        doneButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        doneButton = new JButton("MASUK KE PERJUANGAN (DONE)");
+        doneButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
         doneButton.setBackground(new Color(0x88, 0x22, 0x30));
         doneButton.setForeground(Color.WHITE);
         doneButton.setFocusPainted(false);

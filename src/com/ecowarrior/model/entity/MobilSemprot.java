@@ -23,8 +23,8 @@ public class MobilSemprot extends Enemy {
 
     public MobilSemprot(double x, double y) {
         super(x, y, 64, 48, 50, 5, 50);
-        this.maxHealth = 120;
-        this.health = 120;
+        this.maxHealth = 85;
+        this.health = 85;
         this.patrolSpeed = 45;
         this.chaseSpeed = 70;
         this.detectionRange = 300;
@@ -34,7 +34,7 @@ public class MobilSemprot extends Enemy {
         this.sprayDuration = 3000;
         this.sprayCooldown = 8000;
         this.lastSprayTime = 0;
-        this.sprayDamage = 8;
+        this.sprayDamage = 4;
         this.retreating = false;
         loadSprites();
     }

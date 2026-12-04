@@ -18,14 +18,14 @@ public class Preman extends Enemy {
 
     public Preman(double x, double y) {
         super(x, y, 44, 60, 12, 0, 12);
-        this.maxHealth = 35;
+        this.maxHealth = 22;
         this.health = 35;
         this.patrolSpeed = 70;
         this.chaseSpeed = 130;
         this.detectionRange = 250;
         this.attackRange = 36;
-        this.attackDamage = 6;
-        this.attackCooldown = 800;
+        this.attackDamage = 4;
+        this.attackCooldown = 850;
         this.dashSpeed = 300;
         this.dashing = false;
         loadSprites();

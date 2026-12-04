@@ -19,7 +19,7 @@ public class BarisanMuda extends Troop {
         this.cost = 10;
         this.attackDamage = 4;
         this.damage = 4;
-        this.attackCooldown = 650;
+        this.attackCooldown = 380;
         loadSprites();
     }
 

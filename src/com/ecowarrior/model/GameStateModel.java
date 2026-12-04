@@ -197,7 +197,7 @@ public class GameStateModel {
         easy.level = 1;
         easy.name = "Simpang Kampus";
         easy.enemyTypes = List.of("TAMENG", "TONGKAT", "PREMAN");
-        easy.spawnIntervals = Map.of("TAMENG", 7000L, "TONGKAT", 11000L, "PREMAN", 18000L);
+        easy.spawnIntervals = Map.of("TAMENG", 8500L, "TONGKAT", 12500L, "PREMAN", 20000L);
         easy.maxEnemies = 6;
         easy.fogSpawnRate = 0.85; // Pasti muncul berkala tiap hembusan interval
         easy.hasPenyamar = false;
@@ -211,7 +211,7 @@ public class GameStateModel {
         normal.name = "Depan Gedung Sidang";
         normal.enemyTypes = List.of("TAMENG", "TONGKAT", "PREMAN", "MOBIL_SEMPROT", "PENYAMAR");
         normal.spawnIntervals = Map.of(
-            "TAMENG", 5000L, "TONGKAT", 7500L, "PREMAN", 13000L,
+            "TAMENG", 6500L, "TONGKAT", 9000L, "PREMAN", 14500L,
             "MOBIL_SEMPROT", 42000L, "PENYAMAR", 24000L
         );
         normal.maxEnemies = 12;
@@ -227,7 +227,7 @@ public class GameStateModel {
         wnk.name = "Gerbang Istana (WNK)";
         wnk.enemyTypes = List.of("TAMENG", "TONGKAT", "PREMAN", "MOBIL_SEMPROT", "PENYAMAR", "PENEMBAK");
         wnk.spawnIntervals = Map.of(
-            "TAMENG", 3500L, "TONGKAT", 5000L, "PREMAN", 9000L,
+            "TAMENG", 4500L, "TONGKAT", 6500L, "PREMAN", 11000L,
             "MOBIL_SEMPROT", 32000L, "PENYAMAR", 16000L, "PENEMBAK", 18000L
         );
         wnk.maxEnemies = 20;

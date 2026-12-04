@@ -23,7 +23,7 @@ public class BarisanKampus extends Troop {
         this.cost = 50;
         this.attackDamage = 9;
         this.damage = 9;
-        this.attackCooldown = 800;
+        this.attackCooldown = 450;
         this.armor = 2;
         loadSprites();
     }

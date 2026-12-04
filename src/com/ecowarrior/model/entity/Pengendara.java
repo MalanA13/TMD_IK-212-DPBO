@@ -24,7 +24,7 @@ public class Pengendara extends Troop {
         this.cost = 25;
         this.attackDamage = 6;
         this.damage = 6;
-        this.attackCooldown = 600;
+        this.attackCooldown = 360;
         this.boostSpeed = 600;
         this.boostEndTime = 0;
         this.boosting = false;

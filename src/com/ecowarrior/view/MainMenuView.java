@@ -350,31 +350,31 @@ public class MainMenuView extends JPanel {
 
         // ========== 2. KANAN: Panel Aksi & Input (X: 515, Y: 142, W: 260) ==========
         // 1. Tampilan Nama Pejuang Aktif & Tombol Ganti / Login
-        activeUserDisplayLabel = new JLabel(savedUsername.isBlank() ? "— Masukkan Nama —" : " 👤 " + savedUsername, SwingConstants.LEFT);
-        activeUserDisplayLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        activeUserDisplayLabel = new JLabel(savedUsername.isBlank() ? "-- Masukkan Nama --" : savedUsername, SwingConstants.LEFT);
+        activeUserDisplayLabel.setFont(boldFont);
         activeUserDisplayLabel.setOpaque(true);
         activeUserDisplayLabel.setBackground(new Color(0x10, 0x12, 0x17));
         activeUserDisplayLabel.setForeground(new Color(0xFF, 0xEA, 0xA7));
         activeUserDisplayLabel.setBounds(515, 172, 175, 40);
         activeUserDisplayLabel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(COLOR_GOLD, 1),
+            BorderFactory.createLineBorder(COLOR_BORDER, 1),
             BorderFactory.createEmptyBorder(4, 10, 4, 10)
         ));
         add(activeUserDisplayLabel);
 
-        switchUserButton = new JButton("🔄 Ganti");
-        switchUserButton.setFont(new Font("Segoe UI", Font.BOLD, 11));
-        switchUserButton.setBackground(new Color(0x3B, 0x2C, 0x15));
-        switchUserButton.setForeground(new Color(0xFF, 0xD7, 0x00));
+        switchUserButton = new JButton("Ganti");
+        switchUserButton.setFont(smFont);
+        switchUserButton.setBackground(new Color(0x22, 0x28, 0x34));
+        switchUserButton.setForeground(COLOR_TEXT_CREAM);
         switchUserButton.setFocusPainted(false);
         switchUserButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
         switchUserButton.setBounds(695, 172, 80, 40);
-        switchUserButton.setBorder(BorderFactory.createLineBorder(COLOR_GOLD, 1));
+        switchUserButton.setBorder(BorderFactory.createLineBorder(COLOR_BORDER, 1));
         switchUserButton.addActionListener(e -> showUserLoginDialog());
         add(switchUserButton);
 
         userStatusLabel = new JLabel(" ", SwingConstants.CENTER);
-        userStatusLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        userStatusLabel.setFont(smFont);
         userStatusLabel.setForeground(new Color(0x81, 0xC7, 0x84));
         userStatusLabel.setBounds(515, 216, 260, 48);
         add(userStatusLabel);
@@ -389,7 +389,7 @@ public class MainMenuView extends JPanel {
         for (int i = 0; i < 3; i++) {
             final int lvl = i + 1;
             JButton btn = new JButton(lvlNames[i]);
-            btn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            btn.setFont(boldFont);
             btn.setFocusPainted(false);
             btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
             btn.setBounds(515, 285 + (i * 44), 260, 38);
@@ -400,8 +400,8 @@ public class MainMenuView extends JPanel {
         updateLevelButtonStates();
 
         // 3. Main Action Buttons
-        playButton = new JButton("⚔️ MULAI AKSI (PLAY)");
-        playButton.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        playButton = new JButton("MULAI AKSI (PLAY)");
+        playButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
         playButton.setBackground(new Color(0x88, 0x40, 0x52));
         playButton.setForeground(Color.WHITE);
         playButton.setFocusPainted(false);
@@ -411,28 +411,28 @@ public class MainMenuView extends JPanel {
         playButton.addActionListener(e -> onPlay());
         add(playButton);
 
-        settingsButton = new JButton("⚙️ PENGATURAN AUDIO");
-        settingsButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        settingsButton.setBackground(new Color(0x27, 0x35, 0x45));
+        settingsButton = new JButton("PENGATURAN AUDIO");
+        settingsButton.setFont(boldFont);
+        settingsButton.setBackground(new Color(0x20, 0x26, 0x32));
         settingsButton.setForeground(new Color(0xE2, 0xDC, 0xD0));
         settingsButton.setFocusPainted(false);
         settingsButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
         settingsButton.setBounds(515, 508, 260, 42);
-        settingsButton.setBorder(BorderFactory.createLineBorder(new Color(0x48, 0x65, 0x81), 1));
+        settingsButton.setBorder(BorderFactory.createLineBorder(COLOR_BORDER, 1));
         settingsButton.addActionListener(e -> {
             if (soundManager != null) soundManager.playSFX("click");
             if (presenter != null) presenter.onSettingsClicked(this);
         });
         add(settingsButton);
 
-        quitButton = new JButton("🚪 KELUAR");
-        quitButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        quitButton.setBackground(new Color(0x3B, 0x1F, 0x24));
+        quitButton = new JButton("KELUAR");
+        quitButton.setFont(boldFont);
+        quitButton.setBackground(new Color(0x2B, 0x1A, 0x1F));
         quitButton.setForeground(new Color(0xE5, 0x73, 0x73));
         quitButton.setFocusPainted(false);
         quitButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
         quitButton.setBounds(515, 562, 260, 40);
-        quitButton.setBorder(BorderFactory.createLineBorder(new Color(0x6A, 0x34, 0x3A), 1));
+        quitButton.setBorder(BorderFactory.createLineBorder(new Color(0x5B, 0x30, 0x36), 1));
         quitButton.addActionListener(e -> {
             if (soundManager != null) soundManager.playSFX("click");
             if (presenter != null) presenter.onQuitClicked();
@@ -440,7 +440,7 @@ public class MainMenuView extends JPanel {
         add(quitButton);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
-        statusLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        statusLabel.setFont(smFont);
         statusLabel.setForeground(new Color(0xE5, 0x73, 0x73));
         statusLabel.setBounds(515, 614, 260, 24);
         add(statusLabel);
@@ -477,7 +477,7 @@ public class MainMenuView extends JPanel {
             boolean isSel = (lvl == selectedLevel);
 
             if (!unlocked) {
-                btn.setText((i + 1) + ". " + (i == 1 ? "Gedung Sidang" : "Gerbang Istana") + " 🔒 TERKUNCI");
+                btn.setText((i + 1) + ". " + (i == 1 ? "Gedung Sidang" : "Gerbang Istana") + " [TERKUNCI]");
                 btn.setBackground(new Color(0x1B, 0x1E, 0x24));
                 btn.setForeground(new Color(0x60, 0x67, 0x73));
                 btn.setBorder(BorderFactory.createLineBorder(new Color(0x2C, 0x32, 0x3D), 1));
@@ -507,7 +507,7 @@ public class MainMenuView extends JPanel {
             prefs.put(PREFS_USERNAME, this.savedUsername);
             loadUserProgress(this.savedUsername);
             if (activeUserDisplayLabel != null) {
-                activeUserDisplayLabel.setText(this.savedUsername.isBlank() ? "— Masukkan Nama —" : " 👤 " + this.savedUsername);
+                activeUserDisplayLabel.setText(this.savedUsername.isBlank() ? "-- Masukkan Nama --" : this.savedUsername);
             }
             loadLeaderboard();
             updatePlayerStatus();
@@ -522,7 +522,7 @@ public class MainMenuView extends JPanel {
      */
     private void updatePlayerStatus() {
         if (savedUsername.isBlank()) {
-            userStatusLabel.setText("<html><center><font color='#94A3B8'>Klik [🔄 Ganti] untuk masuk</font></center></html>");
+            userStatusLabel.setText("<html><center><font color='#94A3B8'>Klik [Ganti] untuk masuk</font></center></html>");
             return;
         }
         final String uname = savedUsername;
@@ -530,14 +530,14 @@ public class MainMenuView extends JPanel {
             .thenAccept(d -> SwingUtilities.invokeLater(() -> {
                 int ach = (d != null) ? d.getAchievement() : 0;
                 int lvl = (d != null) ? d.getLevel() : highestCompletedLevel;
-                String gelar = ach >= 1500 ? "Sampai Gerbang (+150 ✊)" :
-                               ach >= 500  ? "Barisan Panjang (+100 ✊)" :
-                               ach >= 100  ? "Suara Kecil (+50 ✊)" : "Pejuang Baru";
-                String nextLvlStatus = lvl >= 3 ? "👑 Tamat Semua Level" :
-                                       lvl == 2 ? "🔓 Terbuka: Normal & WNK" :
-                                       lvl == 1 ? "🔓 Terbuka: Normal (Gedung Sidang)" :
-                                       "🔒 Kunci: Selesaikan Easy";
-                userStatusLabel.setText("<html><center><font color='#F6AD55'>🎖️ " + gelar + " (" + ach + " pts)</font><br><font color='#68D391'>Tuntas: Index Lv. " + lvl + " • " + nextLvlStatus + "</font></center></html>");
+                String gelar = ach >= 1500 ? "Sampai Gerbang (+150 Poin)" :
+                               ach >= 500  ? "Barisan Panjang (+100 Poin)" :
+                               ach >= 100  ? "Suara Kecil (+50 Poin)" : "Pejuang Baru";
+                String nextLvlStatus = lvl >= 3 ? "Tamat Semua Level" :
+                                       lvl == 2 ? "Terbuka: Normal & WNK" :
+                                       lvl == 1 ? "Terbuka: Normal" :
+                                       "Kunci: Selesaikan Easy";
+                userStatusLabel.setText("<html><center><font color='#F6AD55'>" + gelar + " (" + ach + " pts)</font><br><font color='#68D391'>Progres Lv. " + lvl + " · " + nextLvlStatus + "</font></center></html>");
             }))
             .exceptionally(ex -> null);
     }
@@ -580,9 +580,9 @@ public class MainMenuView extends JPanel {
                 int rank = 1;
                 int maxAch = 0;
                 for (AchievementData d : list) {
-                    String lvlStr = d.getLevel() >= 3 ? "Lv. 3 👑" :
-                                    d.getLevel() == 2 ? "Lv. 2 🏛️" :
-                                    d.getLevel() == 1 ? "Lv. 1 🚩" : "Lv. 0 🔒";
+                    String lvlStr = d.getLevel() >= 3 ? "Lv. 3 [TAMAT]" :
+                                    d.getLevel() == 2 ? "Lv. 2" :
+                                    d.getLevel() == 1 ? "Lv. 1" : "Lv. 0";
                     tableModel.addRow(new Object[]{
                         rank++,
                         d.getUsername(),
@@ -626,13 +626,22 @@ public class MainMenuView extends JPanel {
         int w = getWidth();
         int h = getHeight();
 
-        // 1. Background Gradient Mewah
+        // 1. Background Gradient + Subtle Urban Skyline Silhouette (R-07)
         GradientPaint bgGradient = new GradientPaint(
             0, 0, COLOR_BG_TOP,
             0, h, COLOR_BG_BOT
         );
         g2.setPaint(bgGradient);
         g2.fillRect(0, 0, w, h);
+
+        g2.setColor(new Color(0x1B, 0x22, 0x30, 140));
+        int[][] menuSkyline = {
+            {0, 62, 110}, {60, 48, 155}, {106, 70, 95}, {174, 54, 140},
+            {520, 58, 130}, {576, 46, 165}, {620, 68, 105}, {686, 54, 148}, {738, 66, 118}
+        };
+        for (int[] b : menuSkyline) {
+            g2.fillRect(b[0], h - b[2], b[1], b[2]);
+        }
 
         // 2. Gambar Ornamen Awan Latar Belakang (cloud_large & cloud_small)
         BufferedImage cloudLarge = assetManager.getImage("cloud_large");
@@ -706,10 +715,10 @@ public class MainMenuView extends JPanel {
             g2.drawImage(flourish, (w - 220) / 2, bannerY + bannerH - 4, 220, 24, null);
         }
 
-        // 4. Panel Header Kartu Kiri (Tabel tachievement)
+        // 4. Panel Header Kartu Kiri (Tabel tachievement - Quiet Chrome R-29)
         g2.setColor(COLOR_HEADER_BG);
         g2.fillRoundRect(25, 142, 475, 36, 10, 10);
-        g2.setColor(COLOR_GOLD);
+        g2.setColor(COLOR_BORDER);
         g2.drawRoundRect(25, 142, 475, 36, 10, 10);
 
         BufferedImage trophy = assetManager.getImage("icon_trophy");
@@ -720,10 +729,15 @@ public class MainMenuView extends JPanel {
         g2.setColor(COLOR_TEXT_CREAM);
         g2.drawString("PAPAN PRESTASI PEJUANG (TACHIEVEMENT)", 68, 165);
 
-        // 5. Panel Header Kartu Kanan (Identitas & Misi)
+        // 5. Kontainer Kartu Kanan (Identitas & Misi - Terstruktur tanpa melayang)
+        g2.setColor(new Color(18, 22, 30, 228));
+        g2.fillRoundRect(508, 136, 274, 520, 12, 12);
+        g2.setColor(COLOR_BORDER);
+        g2.drawRoundRect(508, 136, 274, 520, 12, 12);
+
         g2.setColor(COLOR_HEADER_BG);
         g2.fillRoundRect(515, 142, 260, 28, 8, 8);
-        g2.setColor(COLOR_GOLD);
+        g2.setColor(COLOR_BORDER);
         g2.drawRoundRect(515, 142, 260, 28, 8, 8);
 
         BufferedImage star = assetManager.getImage("icon_star");
@@ -731,12 +745,12 @@ public class MainMenuView extends JPanel {
             g2.drawImage(star, 522, 146, 18, 18, null);
         }
         g2.setFont(smFont);
-        g2.setColor(COLOR_GOLD_BRIGHT);
-        g2.drawString("NAMA PEJUANG REFORMASI", 546, 161);
+        g2.setColor(COLOR_GOLD_PALE);
+        g2.drawString("IDENTITAS PEJUANG", 546, 161);
 
         g2.setColor(COLOR_HEADER_BG);
         g2.fillRoundRect(515, 252, 260, 28, 8, 8);
-        g2.setColor(COLOR_GOLD);
+        g2.setColor(COLOR_BORDER);
         g2.drawRoundRect(515, 252, 260, 28, 8, 8);
 
         BufferedImage globe = assetManager.getImage("icon_globe");
@@ -746,14 +760,7 @@ public class MainMenuView extends JPanel {
             BufferedImage friends = assetManager.getImage("icon_friends");
             if (friends != null) g2.drawImage(friends, 522, 256, 20, 18, null);
         }
-        g2.setColor(COLOR_GOLD_BRIGHT);
+        g2.setColor(COLOR_GOLD_PALE);
         g2.drawString("PILIHAN MEDAN PERJUANGAN", 548, 271);
-
-        // Ornamen Sudut Berlian Merah (orn_diamond_red)
-        BufferedImage diamond = assetManager.getImage("orn_diamond_red");
-        if (diamond != null) {
-            g2.drawImage(diamond, 10, h - 34, 22, 22, null);
-            g2.drawImage(diamond, w - 32, h - 34, 22, 22, null);
-        }
     }
 }
